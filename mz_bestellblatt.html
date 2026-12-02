@@ -333,7 +333,9 @@
 
     <!-- 9. DRUCKEN -->
     <div class="druck-bar">
-      <button type="button" class="btn-druck" onclick="printForm()">🖨 Print / Save as PDF (Drucken / Als PDF speichern)</button>
+      <button type="button" class="btn-druck" onclick="copyPdfName(this)">📋 Dateiname kopieren</button>
+      <button type="button" class="btn-druck" style="margin-left:12px;" onclick="printForm()">🖨 Print / Save as PDF (Drucken / Als PDF speichern)</button>
+      <div style="margin-top:6px;font-size:11px;color:#888;">Dateiname kopieren → Drucken → Als PDF speichern → Namen einfügen</div>
     </div>
 
   </div>
@@ -393,7 +395,7 @@
   }
 
   // Dateiname für „Als PDF speichern“ über document.title
-  function printForm() {
+  function pdfName() {
     var datum = $('f-liefer').value; // YYYY-MM-DD (Delivery Date)
     var datePart = datum ? datum.slice(2) : '';
     var com = $('f-com').value.trim();
@@ -403,10 +405,36 @@
     if (com) parts.push(com);
     parts.push('MZ');
     if (typePart) parts.push(typePart);
+    return parts.join(' ');
+  }
+
+  function printForm() {
     var originalTitle = document.title;
-    document.title = parts.join(' ');
+    document.title = pdfName();
     window.print();
     document.title = originalTitle;
+  }
+
+  function copyPdfName(btn) {
+    var name = pdfName();
+    var orig = btn.getAttribute('data-orig') || btn.textContent;
+    btn.setAttribute('data-orig', orig);
+    function ok() {
+      btn.textContent = '✓ Kopiert!';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(function () { btn.textContent = orig; }, 1500);
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = name; ta.style.position = 'fixed'; ta.style.left = '0'; ta.style.top = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (done) ok(); else window.prompt('Dateiname kopieren (Strg+C):', name);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(name).then(ok, fallback);
+    else fallback();
   }
   function radioVal(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
   function setRadio(name, val) {
