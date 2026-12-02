@@ -3526,7 +3526,8 @@ function applyPermissions() {
             guidUVVPruefungen: '201B460E-3768-4401-A2F0-D1CD2A9BEB6E',
             guidUVVModule:     'DE98FE5E-7A10-4E5E-80A1-9BEC4F88D527',
             stundennachweiseListId: '0D7899B5-DB5F-442A-BC47-DC7BF25B64B2',
-            stundenZeilenListId: '148036A9-C530-47A0-AE30-3A15FE4EC9C9'
+            stundenZeilenListId: '148036A9-C530-47A0-AE30-3A15FE4EC9C9',
+            mzBestellungenListId: '9BFCD8E2-F19F-4030-9B98-CC65F8250338'
         };
 
 
@@ -7283,7 +7284,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.96';
+        const APP_VERSION = 'v1.6.97';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12744,7 +12745,8 @@ function applyPermissions() {
             siteUrl:         SP_CONFIG.siteUrl,
             guidSpedition:   '19d7c801-cfef-480d-853a-067b28868ddf',
             guidBestellungen:'3cc2e862-d584-4086-936d-6a1bbb20c87c',
-            guidAdressen:    'f43c964f-3f6b-4549-ba24-fe7183ca27aa'
+            guidAdressen:    'f43c964f-3f6b-4549-ba24-fe7183ca27aa',
+            guidMzBestellungen: SP_CONFIG.mzBestellungenListId
         };
 
         // postMessage-Listener: iframes kommunizieren mit Hub für SharePoint-Zugriff
@@ -12824,6 +12826,40 @@ function applyPermissions() {
                         const url = `${TOOL_SP_CONFIG.siteUrl}/_api/web/lists(guid'${TOOL_SP_CONFIG.guidBestellungen}')/items(${msg.spId})`;
                         await spToolFetch(url, { method:'DELETE', headers:{'IF-MATCH':'*'} });
                         source.postMessage({ type:'BEST_DELETE_RESULT', spId: msg.spId }, '*');
+                        break;
+                    }
+
+                    // ---- MZ BESTELLBLATT ----
+                    case 'MZ_LOAD': {
+                        const url = `${TOOL_SP_CONFIG.siteUrl}/_api/web/lists(guid'${TOOL_SP_CONFIG.guidMzBestellungen}')/items?$select=Id,Title,BestellungData&$top=500`;
+                        const data = await spToolFetch(url);
+                        const items = (data.value || []).map(item => {
+                            try { const r = JSON.parse(item.BestellungData); r._spId = item.Id; return r; } catch(e) { return null; }
+                        }).filter(Boolean);
+                        source.postMessage({ type:'MZ_LOAD_RESULT', items }, '*');
+                        break;
+                    }
+                    case 'MZ_SAVE': {
+                        const rec = Object.assign({}, msg.data);
+                        const spId = rec._spId;
+                        delete rec._spId;
+                        const titel = 'MZ ' + (rec.komNr || '');
+                        const payload = JSON.stringify({ Title: titel.trim(), BestellungData: JSON.stringify(rec) });
+                        if (spId) {
+                            const url = `${TOOL_SP_CONFIG.siteUrl}/_api/web/lists(guid'${TOOL_SP_CONFIG.guidMzBestellungen}')/items(${spId})`;
+                            await spToolFetch(url, { method:'PATCH', headers:{'IF-MATCH':'*'}, body:payload });
+                            source.postMessage({ type:'MZ_SAVE_RESULT', spId: spId }, '*');
+                        } else {
+                            const url = `${TOOL_SP_CONFIG.siteUrl}/_api/web/lists(guid'${TOOL_SP_CONFIG.guidMzBestellungen}')/items`;
+                            const result = await spToolFetch(url, { method:'POST', body:payload });
+                            source.postMessage({ type:'MZ_SAVE_RESULT', spId: result?.Id }, '*');
+                        }
+                        break;
+                    }
+                    case 'MZ_DELETE': {
+                        const url = `${TOOL_SP_CONFIG.siteUrl}/_api/web/lists(guid'${TOOL_SP_CONFIG.guidMzBestellungen}')/items(${msg.spId})`;
+                        await spToolFetch(url, { method:'DELETE', headers:{'IF-MATCH':'*'} });
+                        source.postMessage({ type:'MZ_DELETE_RESULT', spId: msg.spId }, '*');
                         break;
                     }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MZ Aspiratori Bestellblatt | Dodek Technik · v0.1.0</title>
+<title>MZ Aspiratori Bestellblatt | Dodek Technik · v0.2.0</title>
 <style>
   :root {
     --rot: #CC0000;
@@ -123,6 +123,16 @@
   .cb { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
   .cb input { accent-color: var(--rot); width: 14px; height: 14px; }
 
+  .werkzeug { width: 210mm; margin: 12px auto 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .btn-w { padding: 6px 14px; background: white; color: var(--schwarz); border: 1px solid #bbb; font-family: var(--font); font-size: 11px; font-weight: 700; cursor: pointer; border-radius: 3px; }
+  .btn-w:hover { background: var(--grau-hell); }
+  .status { margin-left: auto; font-size: 11px; color: var(--grau-dunkel); }
+  #listView { width: 210mm; margin: 12px auto 30px; background: white; padding: 14px; box-shadow: 0 2px 16px rgba(0,0,0,0.2); }
+  #listView table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  #listView th { background: #eee; padding: 6px 8px; text-align: left; }
+  #listView td { padding: 6px 8px; border-bottom: 1px solid #eee; }
+  #listView tr.zeile-klick { cursor: pointer; }
+  #listView tr.zeile-klick:hover { background: var(--grau-hell); }
   .druck-bar { text-align: center; margin: 14px 0 0; }
   .btn-druck {
     padding: 9px 26px; background: var(--rot); color: white; border: none;
@@ -135,6 +145,7 @@
     body { background: white; font-size: 9.5px; }
     .seite { box-shadow: none; margin: 0; width: 100%; min-height: 0; }
     .inhalt { padding: 3mm 12mm 6mm; }
+    #listView { display: none !important; }
     .druck-bar, .btn-add, .btn-x, .no-print { display: none !important; }
     .lbl input, .lbl textarea, .ii { border: none !important; border-bottom: 1px solid #999 !important; border-radius: 0; padding-left: 0; }
     .lbl textarea { resize: none; }
@@ -149,6 +160,16 @@
 </head>
 <body>
 
+<div class="werkzeug no-print">
+  <button type="button" class="btn-w" onclick="showMzList()">📋 All orders (Alle Bestellungen)</button>
+  <button type="button" class="btn-w" onclick="neueBestellung()">+ New order (Neue Bestellung)</button>
+  <button type="button" class="btn-w" onclick="saveToSharePoint()">💾 Save to SharePoint (Speichern)</button>
+  <span id="mzStatus" class="status"></span>
+</div>
+
+<div id="listView" style="display:none;"></div>
+
+<div id="formView">
 <div class="seite">
 
   <!-- 1. KOPF -->
@@ -303,6 +324,8 @@
   </div>
 </div>
 
+</div><!-- /formView -->
+
 <script>
   var motorState = null; // 'with' | 'without' | null
 
@@ -314,13 +337,14 @@
     else if (motorState === 'without') { wo.className = 'aktiv'; w.className = 'inaktiv'; }
   }
 
-  function addRow() {
+  function addRow(d) {
     var tr = document.createElement('tr');
     tr.innerHTML =
       '<td class="c-qty"><input type="number" class="ii" min="0"></td>' +
       '<td class="c-part"><input type="text" class="ii"></td>' +
       '<td><input type="text" class="ii"></td>' +
       '<td class="c-x"><button type="button" class="btn-x" title="Remove line (Zeile entfernen)" onclick="removeRow(this)">✕</button></td>';
+    if (d) { var ins = tr.querySelectorAll('input'); ins[0].value = d.qty == null ? '' : d.qty; ins[1].value = d.partNo || ''; ins[2].value = d.description || ''; }
     document.getElementById('rows').appendChild(tr);
     updateRemoveButtons();
   }
@@ -338,6 +362,149 @@
       r.querySelector('.btn-x').style.visibility = rows.length > 1 ? 'visible' : 'hidden';
     });
   }
+
+
+  /* ========== SharePoint-Bridge via postMessage (wie bestellung.html / spedition.html) ========== */
+  var mzList = [];
+  var currentSpId = null;
+
+  function $(id) { return document.getElementById(id); }
+  function radioVal(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+  function setRadio(name, val) {
+    document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = (r.value === String(val || '')); });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function collect() {
+    var pos = [];
+    document.querySelectorAll('#rows tr').forEach(function (tr) {
+      var ins = tr.querySelectorAll('input');
+      var q = ins[0].value.trim();
+      if (q === '' && !ins[1].value.trim() && !ins[2].value.trim()) return; // leere Zeile weglassen
+      pos.push({ qty: q === '' ? '' : Number(q), partNo: ins[1].value.trim(), description: ins[2].value.trim() });
+    });
+    var menge = $('f-menge').value;
+    return {
+      komNr: $('f-com').value.trim(),
+      datum: $('f-datum').value,
+      lieferzeit: $('f-liefer').value.trim(),
+      menge: menge === '' ? '' : Number(menge),
+      motor: motorState || '',
+      fanType: $('f-fantyp').value.trim(),
+      fanKw: $('f-fankw').value.trim(),
+      fanRotation: radioVal('fan-rot'),
+      fanArr: $('f-arr').value.trim(),
+      fanHz: radioVal('fan-hz'),
+      impellerType: $('f-imptyp').value.trim(),
+      impellerKw: $('f-impkw').value.trim(),
+      impellerRotation: radioVal('imp-rot'),
+      impellerHz: radioVal('imp-hz'),
+      inletCone: $('f-cone').checked,
+      inletConeSpec: $('f-conespec').value.trim(),
+      maxRpm: $('f-rpm').value.trim(),
+      classe: radioVal('klasse'),
+      remarks: $('f-bem').value,
+      positionen: pos
+    };
+  }
+
+  function fillForm(r) {
+    $('f-com').value = r.komNr || '';
+    $('f-datum').value = r.datum || '';
+    $('f-liefer').value = r.lieferzeit || '';
+    $('f-menge').value = r.menge == null ? '' : r.menge;
+    motorState = null;
+    setMotor(r.motor === 'with' || r.motor === 'without' ? r.motor : null);
+    $('f-fantyp').value = r.fanType || '';
+    $('f-fankw').value = r.fanKw || '';
+    setRadio('fan-rot', r.fanRotation);
+    $('f-arr').value = r.fanArr || '';
+    setRadio('fan-hz', r.fanHz);
+    $('f-imptyp').value = r.impellerType || '';
+    $('f-impkw').value = r.impellerKw || '';
+    setRadio('imp-rot', r.impellerRotation);
+    setRadio('imp-hz', r.impellerHz);
+    $('f-cone').checked = !!r.inletCone;
+    $('f-conespec').value = r.inletConeSpec || '';
+    $('f-rpm').value = r.maxRpm || '';
+    setRadio('klasse', r.classe);
+    $('f-bem').value = r.remarks || '';
+    $('rows').innerHTML = '';
+    (r.positionen && r.positionen.length ? r.positionen : [null]).forEach(function (p) { addRow(p); });
+  }
+
+  function mzStatus(msg) {
+    $('mzStatus').textContent = msg;
+    clearTimeout(mzStatus._t);
+    mzStatus._t = setTimeout(function () { $('mzStatus').textContent = ''; }, 5000);
+  }
+
+  function inHub() { return window.parent && window.parent !== window; }
+
+  function showForm() { $('listView').style.display = 'none'; $('formView').style.display = 'block'; }
+
+  function showMzList() {
+    $('formView').style.display = 'none';
+    $('listView').style.display = 'block';
+    renderMzList();
+    if (inHub()) window.parent.postMessage({ type: 'MZ_LOAD' }, '*');
+    else mzStatus('Laden nur im Hub verfügbar (Not available outside the Hub)');
+  }
+
+  function renderMzList() {
+    var box = $('listView');
+    function datDE(iso) { if (!iso) return '—'; var p = iso.split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : iso; }
+    if (!mzList.length) { box.innerHTML = '<p style="color:#999;padding:10px;">Noch keine Bestellungen (No orders yet).</p>'; return; }
+    var sorted = mzList.slice().sort(function (a, b) { return (b.datum || '').localeCompare(a.datum || '') || (b._spId || 0) - (a._spId || 0); });
+    box.innerHTML = '<table><thead><tr><th>COM (Kom.-Nr.)</th><th>Date (Datum)</th><th>Fan Type</th><th>Qty</th><th></th></tr></thead><tbody>' +
+      sorted.map(function (r) {
+        return '<tr class="zeile-klick" onclick="loadMzRecord(' + (r._spId || 0) + ')">' +
+          '<td>' + esc(r.komNr || '—') + '</td><td>' + datDE(r.datum) + '</td><td>' + esc(r.fanType || '—') + '</td><td>' + esc(r.menge == null || r.menge === '' ? '—' : r.menge) + '</td>' +
+          '<td onclick="event.stopPropagation()"><button type="button" onclick="deleteMzRecord(' + (r._spId || 0) + ')" style="border:none;background:#dc3545;color:white;padding:3px 8px;border-radius:3px;cursor:pointer;font-size:11px;">🗑</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function loadMzRecord(spId) {
+    var rec = mzList.find(function (r) { return r._spId === spId; });
+    if (!rec) return;
+    currentSpId = rec._spId;
+    fillForm(rec);
+    showForm();
+  }
+
+  function deleteMzRecord(spId) {
+    if (!spId || !confirm('Bestellung löschen? (Delete order?)')) return;
+    mzList = mzList.filter(function (r) { return r._spId !== spId; });
+    if (currentSpId === spId) currentSpId = null;
+    window.parent.postMessage({ type: 'MZ_DELETE', spId: spId }, '*');
+    renderMzList();
+  }
+
+  function neueBestellung() {
+    currentSpId = null;
+    fillForm({ datum: new Date().toISOString().slice(0, 10) });
+    showForm();
+  }
+
+  function saveToSharePoint() {
+    if (!inHub()) { mzStatus('Speichern nur im Hub verfügbar (Save only available inside the Hub)'); return; }
+    var daten = collect();
+    if (currentSpId) daten._spId = currentSpId;
+    window.parent.postMessage({ type: 'MZ_SAVE', data: daten }, '*');
+  }
+
+  window.addEventListener('message', function (e) {
+    var msg = e.data;
+    if (!msg || !msg.type) return;
+    if (msg.type === 'MZ_LOAD_RESULT') { mzList = msg.items || []; if ($('listView').style.display === 'block') renderMzList(); }
+    if (msg.type === 'MZ_SAVE_RESULT') {
+      currentSpId = msg.spId;
+      mzStatus('✅ Gespeichert in SharePoint (Saved)');
+      window.parent.postMessage({ type: 'MZ_LOAD' }, '*');
+    }
+    if (msg.type === 'MZ_DELETE_RESULT') mzStatus('🗑️ Gelöscht (Deleted)');
+    if (msg.type === 'ERROR' && /^MZ_/.test(msg.originalType || '')) mzStatus('❌ Fehler: ' + msg.error);
+  });
 
   document.getElementById('f-datum').value = new Date().toISOString().slice(0, 10);
   addRow();

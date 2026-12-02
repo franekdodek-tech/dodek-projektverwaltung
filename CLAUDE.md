@@ -11,7 +11,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 - **Hosting:** GitHub Pages (`https://franekdodek-tech.github.io/dodek-projektverwaltung/`)
 - **Backend:** SharePoint REST API (Dodek Microsoft 365 Tenant)
 - **Auth:** MSAL Browser 2.38.3 (`msal-browser.min.js` liegt im Repo, wird lokal eingebunden)
-- **Companion-Tools:** `spedition.html` und `bestellung.html` laufen als iframes im Hub und kommunizieren via `postMessage`-Bridge (Message-Types: `SPED_LOAD/SAVE/DELETE`, `BEST_LOAD/SAVE/DELETE`, `ADDR_LOAD/SAVE/DELETE`)
+- **Companion-Tools:** `spedition.html` und `bestellung.html` laufen als iframes im Hub und kommunizieren via `postMessage`-Bridge (Message-Types: `SPED_LOAD/SAVE/DELETE`, `BEST_LOAD/SAVE/DELETE`, `MZ_LOAD/SAVE/DELETE`, `ADDR_LOAD/SAVE/DELETE`)
 - **Kein Build-Prozess** — keine npm, kein Bundler, kein Transpiler
 
 ## Dateistruktur
@@ -21,7 +21,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 ├── Projektuebersicht_APP.html   ← Haupt-App (diese Datei wird am häufigsten geändert)
 ├── spedition.html               ← Companion-Tool Speditionsaufträge
 ├── bestellung.html              ← Companion-Tool Filter/Ventilatoren-Bestellung
-├── mz_bestellblatt.html         ← Companion-Tool MZ Aspiratori Bestellblatt (reines Druckformular, ohne SharePoint)
+├── mz_bestellblatt.html         ← Companion-Tool MZ Aspiratori Bestellblatt (Druckformular, Speichern/Laden über die Hub-Bridge in die Liste MZBestellungen)
 ├── index.html                   ← Weiterleitung (meta refresh) auf Projektuebersicht_APP.html für GitHub Pages
 ├── msal-browser.min.js          ← MSAL-Bibliothek (NICHT ANFASSEN)
 ├── README.md                    ← Projektbeschreibung, Funktionsumfang, SharePoint-Listen, Phasenstatus
@@ -32,10 +32,10 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.96 |
+| `Projektuebersicht_APP.html` | v1.6.97 |
 | `spedition.html` | v0.6.0 |
 | `bestellung.html` | v0.6.0 |
-| `mz_bestellblatt.html` | v0.1.0 |
+| `mz_bestellblatt.html` | v0.2.0 |
 
 - `Projektuebersicht_APP.html`: Version steht als `const APP_VERSION = 'v...'` im JS-Block.
 - `spedition.html` / `bestellung.html`: kein `APP_VERSION`; die Version ist fest im `<title>` und in einem `<span>` im Header eingetragen (jeweils beide Stellen ändern).
