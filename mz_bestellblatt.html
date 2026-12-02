@@ -83,6 +83,9 @@
   }
   .section-header span { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.8; }
   .section-body { padding: 8px; }
+  .btn-toggle { float: right; background: transparent; color: white; border: 1px solid rgba(255,255,255,0.6); border-radius: 3px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; padding: 1px 8px; cursor: pointer; }
+  .btn-toggle:hover { background: rgba(255,255,255,0.2); }
+  .section.collapsed .section-body { display: none; }
 
   .fan-grid { display: grid; grid-template-columns: 0.9fr 1.4fr; gap: 14px; }
   .spalte { display: flex; flex-direction: column; gap: 8px; }
@@ -226,7 +229,7 @@
 
     <!-- 5. FAN -->
     <div class="section fan-block">
-      <div class="section-header">FAN</div>
+      <div class="section-header"><button type="button" class="btn-toggle no-print" onclick="toggleBlock(this)">Ausblenden</button>FAN</div>
       <div class="section-body">
         <div class="fan-grid">
           <div class="spalte">
@@ -265,7 +268,7 @@
 
     <!-- 6. ZUBEHÖR (gehört zu FAN) -->
     <div class="section section-fan-zubehoer">
-      <div class="section-header sub">Order Options / Accessories <span>(Bestelloptionen / Zubehör)</span></div>
+      <div class="section-header sub"><button type="button" class="btn-toggle no-print" onclick="toggleBlock(this)">Ausblenden</button>Order Options / Accessories <span>(Bestelloptionen / Zubehör)</span></div>
       <div class="section-body">
         <table class="liste">
           <thead>
@@ -284,7 +287,7 @@
 
     <!-- 7. ERSATZTEILE -->
     <div class="section">
-      <div class="section-header">Spare Parts <span>(Ersatzteile)</span></div>
+      <div class="section-header"><button type="button" class="btn-toggle no-print" onclick="toggleBlock(this)">Ausblenden</button>Spare Parts <span>(Ersatzteile)</span></div>
       <div class="section-body">
         <div class="unter">Impeller (Laufrad)</div>
         <div class="zeile">
@@ -330,7 +333,7 @@
 
     <!-- 9. DRUCKEN -->
     <div class="druck-bar">
-      <button type="button" class="btn-druck" onclick="window.print()">🖨 Print / Save as PDF (Drucken / Als PDF speichern)</button>
+      <button type="button" class="btn-druck" onclick="printForm()">🖨 Print / Save as PDF (Drucken / Als PDF speichern)</button>
     </div>
 
   </div>
@@ -381,6 +384,30 @@
   var currentSpId = null;
 
   function $(id) { return document.getElementById(id); }
+
+  // Blöcke ein-/ausblenden (nur Session, nicht gespeichert; im Druck bleibt ein ausgeblendeter Block unsichtbar)
+  function toggleBlock(btn) {
+    var sec = btn.closest('.section');
+    var zu = sec.classList.toggle('collapsed');
+    btn.textContent = zu ? 'Einblenden' : 'Ausblenden';
+  }
+
+  // Dateiname für „Als PDF speichern“ über document.title
+  function printForm() {
+    var datum = $('f-liefer').value; // YYYY-MM-DD (Delivery Date)
+    var datePart = datum ? datum.slice(2) : '';
+    var com = $('f-com').value.trim();
+    var typePart = $('f-fantyp').value.trim() || $('f-imptyp').value.trim();
+    var parts = ['BE DT'];
+    if (datePart) parts.push(datePart);
+    if (com) parts.push(com);
+    parts.push('MZ');
+    if (typePart) parts.push(typePart);
+    var originalTitle = document.title;
+    document.title = parts.join(' ');
+    window.print();
+    document.title = originalTitle;
+  }
   function radioVal(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
   function setRadio(name, val) {
     document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = (r.value === String(val || '')); });
