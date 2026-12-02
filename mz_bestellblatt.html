@@ -18,7 +18,7 @@
 
   body {
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 13px;
     color: var(--schwarz);
     background: #d8d8d8;
     min-height: 100vh;
@@ -51,19 +51,19 @@
 
   /* ── ADRESSEN ── */
   .adressen { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
-  .adresse { font-size: 11px; line-height: 1.5; }
-  .adresse strong { font-size: 12px; }
+  .adresse { font-size: 13px; line-height: 1.5; }
+  .adresse strong { font-size: 14px; }
   .adresse.rechts { text-align: right; }
-  .adr-label { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--grau-dunkel); margin-bottom: 2px; }
+  .adr-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--grau-dunkel); margin-bottom: 2px; }
 
   .titelzeile { text-align: center; margin: 4px 0 10px; padding-bottom: 6px; border-bottom: 3px solid var(--rot); }
   .titelzeile h1 { font-size: 21px; font-weight: 900; letter-spacing: 0.5px; }
-  .titelzeile div { font-size: 11px; color: var(--grau-dunkel); }
+  .titelzeile div { font-size: 13px; color: var(--grau-dunkel); }
 
   /* ── FELDER ── */
-  .lbl { display: flex; flex-direction: column; gap: 2px; font-size: 9.5px; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.3px; }
+  .lbl { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.3px; }
   .lbl input[type=text], .lbl input[type=number], .lbl input[type=date], .lbl textarea, .ii {
-    font-family: var(--font); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0;
+    font-family: var(--font); font-size: 14px; font-weight: 400; text-transform: none; letter-spacing: 0;
     color: var(--schwarz);
     border: 1px solid var(--linie); border-radius: 2px; padding: 4px 6px; background: white; width: 100%;
   }
@@ -79,24 +79,35 @@
   .section { border: 1px solid var(--grau-mittel); margin-bottom: 9px; page-break-inside: avoid; }
   .section-header {
     background: var(--schwarz); color: white; padding: 4px 8px;
-    font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
   }
   .section-header span { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.8; }
   .section-body { padding: 8px; }
-  .hint { font-size: 9px; color: var(--grau-dunkel); margin-bottom: 6px; }
 
   .fan-grid { display: grid; grid-template-columns: 0.9fr 1.4fr; gap: 14px; }
   .spalte { display: flex; flex-direction: column; gap: 8px; }
   .zeile { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .grp-label { font-size: 9.5px; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.3px; min-width: 95px; }
+  .grp-label { font-size: 11.5px; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.3px; min-width: 95px; }
   .radios { display: flex; gap: 14px; align-items: center; }
-  .radios label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+  .radios label { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; }
   .radios input { accent-color: var(--rot); width: 14px; height: 14px; }
+
+  /* Rotation: RD/LG übereinander, Orientierung in Grad dahinter */
+  .rot-stack { display: flex; flex-direction: column; gap: 4px; }
+  .rot-stack label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+  .rot-stack input[type=radio] { accent-color: var(--rot); width: 14px; height: 14px; }
+  input.deg { width: 80px; font-family: var(--font); font-size: 14px; color: var(--schwarz); border: 1px solid var(--linie); border-radius: 2px; padding: 3px 6px; background: white; }
+  #f-arr { font-family: var(--font); font-size: 14px; border: 1px solid var(--linie); border-radius: 2px; padding: 4px 6px; }
+
+  /* Order Options gehört zu FAN: direkt darunter, ohne Abstand */
+  .fan-block { margin-bottom: 0; }
+  .section-fan-zubehoer { border-top: none; }
+  .section-header.sub { background: #444; }
 
   /* Motor-Toggle */
   .toggle { display: inline-flex; gap: 6px; }
   .toggle button {
-    font-family: var(--font); font-size: 12px; font-weight: 700; padding: 4px 12px;
+    font-family: var(--font); font-size: 14px; font-weight: 700; padding: 4px 12px;
     border: 1px solid #aaa; background: white; color: var(--schwarz); border-radius: 3px; cursor: pointer;
   }
   .toggle button.aktiv { background: var(--rot); border-color: var(--rot); color: white; }
@@ -104,31 +115,31 @@
 
   /* Zeilenliste */
   table.liste { width: 100%; border-collapse: collapse; }
-  table.liste th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: 0.3px; color: #444; padding: 2px 4px; border-bottom: 1px solid var(--linie); }
+  table.liste th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; color: #444; padding: 2px 4px; border-bottom: 1px solid var(--linie); }
   table.liste td { padding: 3px 4px; vertical-align: middle; }
   table.liste .c-qty { width: 60px; }
   table.liste .c-part { width: 170px; }
   table.liste .c-x { width: 26px; text-align: center; }
   .btn-x { border: none; background: none; color: var(--rot); font-size: 15px; font-weight: 700; cursor: pointer; line-height: 1; }
   .btn-add {
-    margin-top: 6px; padding: 4px 12px; font-family: var(--font); font-size: 11px; font-weight: 700;
+    margin-top: 6px; padding: 4px 12px; font-family: var(--font); font-size: 13px; font-weight: 700;
     border: 1px solid #bbb; background: white; border-radius: 3px; cursor: pointer;
   }
   .btn-add:hover { background: var(--grau-hell); }
 
-  .unter { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--rot); margin: 0 0 6px; }
+  .unter { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--rot); margin: 0 0 6px; }
   .unter + .zeile { margin-bottom: 4px; }
   .trenner { border: none; border-top: 1px dashed var(--linie); margin: 8px 0; }
 
-  .cb { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+  .cb { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
   .cb input { accent-color: var(--rot); width: 14px; height: 14px; }
 
   .werkzeug { width: 210mm; margin: 12px auto 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .btn-w { padding: 6px 14px; background: white; color: var(--schwarz); border: 1px solid #bbb; font-family: var(--font); font-size: 11px; font-weight: 700; cursor: pointer; border-radius: 3px; }
+  .btn-w { padding: 6px 14px; background: white; color: var(--schwarz); border: 1px solid #bbb; font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; border-radius: 3px; }
   .btn-w:hover { background: var(--grau-hell); }
-  .status { margin-left: auto; font-size: 11px; color: var(--grau-dunkel); }
+  .status { margin-left: auto; font-size: 13px; color: var(--grau-dunkel); }
   #listView { width: 210mm; margin: 12px auto 30px; background: white; padding: 14px; box-shadow: 0 2px 16px rgba(0,0,0,0.2); }
-  #listView table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  #listView table { width: 100%; border-collapse: collapse; font-size: 14px; }
   #listView th { background: #eee; padding: 6px 8px; text-align: left; }
   #listView td { padding: 6px 8px; border-bottom: 1px solid #eee; }
   #listView tr.zeile-klick { cursor: pointer; }
@@ -136,18 +147,18 @@
   .druck-bar { text-align: center; margin: 14px 0 0; }
   .btn-druck {
     padding: 9px 26px; background: var(--rot); color: white; border: none;
-    font-family: var(--font); font-size: 12px; font-weight: 700; letter-spacing: 0.8px;
+    font-family: var(--font); font-size: 14px; font-weight: 700; letter-spacing: 0.8px;
     cursor: pointer; border-radius: 3px;
   }
   .btn-druck:hover { background: #a00; }
 
   @media print {
-    body { background: white; font-size: 9.5px; }
+    body { background: white; font-size: 11.5px; }
     .seite { box-shadow: none; margin: 0; width: 100%; min-height: 0; }
     .inhalt { padding: 3mm 12mm 6mm; }
     #listView { display: none !important; }
     .druck-bar, .btn-add, .btn-x, .no-print { display: none !important; }
-    .lbl input, .lbl textarea, .ii { border: none !important; border-bottom: 1px solid #999 !important; border-radius: 0; padding-left: 0; }
+    .lbl input, .lbl textarea, .ii, input.deg, #f-arr { border: none !important; border-bottom: 1px solid #999 !important; border-radius: 0; padding-left: 0; }
     .lbl textarea { resize: none; }
     .meta-grid { padding: 5px 6px; }
     .section { margin-bottom: 5px; }
@@ -206,52 +217,56 @@
     <div class="meta-grid">
       <label class="lbl">COM (Kom.-Nr.)<input type="text" id="f-com"></label>
       <label class="lbl">Date (Datum)<input type="date" id="f-datum"></label>
-      <label class="lbl">Delivery Time (Lieferzeit)<input type="text" id="f-liefer" placeholder="e.g. Week 12/2027"></label>
+      <div class="lbl">Delivery Date (Lieferdatum)
+        <input type="date" id="f-liefer" oninput="updateKW()">
+        <input type="text" id="f-kw" readonly tabindex="-1" placeholder="KW – / ––––">
+      </div>
       <label class="lbl">Quantity (Menge) PCS<input type="number" id="f-menge" min="0"></label>
     </div>
 
     <!-- 5. FAN -->
-    <div class="section">
+    <div class="section fan-block">
       <div class="section-header">FAN</div>
-      <div class="section-body fan-grid">
-        <div class="spalte">
-          <label class="lbl">Fan Type (Ventilatortyp)<input type="text" id="f-fantyp"></label>
-          <label class="lbl">Power / kW (Leistung)<input type="text" id="f-fankw"></label>
+      <div class="section-body">
+        <div class="fan-grid">
+          <div class="spalte">
+            <label class="lbl">Fan Type (Ventilatortyp)<input type="text" id="f-fantyp"></label>
+            <label class="lbl">Power / kW (Leistung)<input type="text" id="f-fankw"></label>
+          </div>
+          <div class="spalte">
+            <div class="zeile">
+              <span class="grp-label">Rotation (Drehrichtung)</span>
+              <div class="rot-stack">
+                <label><input type="radio" name="fan-rot" value="RD"> RD <input type="number" class="deg" id="f-rotdeg-rd" min="0" max="360" placeholder="0–360°"></label>
+                <label><input type="radio" name="fan-rot" value="LG"> LG <input type="number" class="deg" id="f-rotdeg-lg" min="0" max="360" placeholder="0–360°"></label>
+              </div>
+            </div>
+            <div class="zeile">
+              <span class="grp-label">Arr. (Anordnung)</span>
+              <input type="number" class="ii" id="f-arr" min="1" max="20" style="width:65px;">
+            </div>
+            <div class="zeile">
+              <span class="grp-label">Frequency (Frequenz)</span>
+              <div class="radios">
+                <label><input type="radio" name="fan-hz" value="50"> 50 Hz</label>
+                <label><input type="radio" name="fan-hz" value="60"> 60 Hz</label>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="spalte">
-          <div class="zeile">
-            <span class="grp-label">Motor</span>
-            <div class="toggle">
-              <button type="button" id="mot-with" onclick="setMotor('with')">With Motor</button>
-              <button type="button" id="mot-without" onclick="setMotor('without')">Without Motor</button>
-            </div>
-          </div>
-          <div class="zeile">
-            <span class="grp-label">Rotation (Drehrichtung)</span>
-            <div class="radios">
-              <label><input type="radio" name="fan-rot" value="RD"> RD</label>
-              <label><input type="radio" name="fan-rot" value="LG"> LG</label>
-            </div>
-          </div>
-          <div class="zeile">
-            <label class="lbl" style="flex:1;">Arr. (Anordnung)<input type="text" id="f-arr"></label>
-          </div>
-          <div class="zeile">
-            <span class="grp-label">Frequency (Frequenz)</span>
-            <div class="radios">
-              <label><input type="radio" name="fan-hz" value="50"> 50 Hz</label>
-              <label><input type="radio" name="fan-hz" value="60"> 60 Hz</label>
-            </div>
+        <div class="zeile" style="margin-top:10px;">
+          <div class="toggle">
+            <button type="button" id="mot-with" onclick="setMotor('with')">With Motor</button>
+            <button type="button" id="mot-without" onclick="setMotor('without')">Without Motor</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 6. ZUBEHÖR -->
-    <div class="section">
-      <div class="section-header">Order Options / Accessories <span>(Bestelloptionen / Zubehör)</span></div>
+    <!-- 6. ZUBEHÖR (gehört zu FAN) -->
+    <div class="section section-fan-zubehoer">
+      <div class="section-header sub">Order Options / Accessories <span>(Bestelloptionen / Zubehör)</span></div>
       <div class="section-body">
-        <div class="hint">Accessories to the complete fan unit — also used for spare parts (Zubehör zum Ventilator — auch für Ersatzteile)</div>
         <table class="liste">
           <thead>
             <tr>
@@ -278,9 +293,9 @@
         </div>
         <div class="zeile" style="margin-top:6px;">
           <span class="grp-label">Rotation (Drehrichtung)</span>
-          <div class="radios">
-            <label><input type="radio" name="imp-rot" value="RD"> RD</label>
-            <label><input type="radio" name="imp-rot" value="LG"> LG</label>
+          <div class="rot-stack">
+            <label><input type="radio" name="imp-rot" value="RD"> RD <input type="number" class="deg" id="i-rotdeg-rd" min="0" max="360" placeholder="0–360°"></label>
+            <label><input type="radio" name="imp-rot" value="LG"> LG <input type="number" class="deg" id="i-rotdeg-lg" min="0" max="360" placeholder="0–360°"></label>
           </div>
           <span class="grp-label" style="margin-left:18px;">Frequency (Frequenz)</span>
           <div class="radios">
@@ -291,10 +306,8 @@
 
         <hr class="trenner">
 
-        <div class="unter">Inlet Cone (Einströmdüse)</div>
         <div class="zeile">
-          <label class="cb"><input type="checkbox" id="f-cone"> Inlet Cone (Einströmdüse) — Yes / Ja</label>
-          <label class="lbl" style="flex:1;min-width:200px;">Specification (Angabe)<input type="text" id="f-conespec"></label>
+          <label class="cb"><input type="checkbox" id="f-cone"> Inlet Cone (Einströmdüse)</label>
         </div>
       </div>
     </div>
@@ -304,8 +317,7 @@
       <div class="section-header">Technical Details <span>(Technische Details)</span></div>
       <div class="section-body">
         <div class="zeile">
-          <label class="lbl" style="width:160px;">Max. RPM (Max. Drehzahl)<input type="text" id="f-rpm"></label>
-          <span class="grp-label" style="margin-left:14px;">Performance Class (Klasse)</span>
+          <span class="grp-label">Performance Class (Klasse)</span>
           <div class="radios">
             <label><input type="radio" name="klasse" value="1"> Classe 1</label>
             <label><input type="radio" name="klasse" value="2"> Classe 2</label>
@@ -375,6 +387,31 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  /* Orientierung (0–360°) je Drehrichtung: gespeichert wird der Wert der gewählten Richtung */
+  function degVal(prefix, rot) {
+    var rd = $(prefix + '-rotdeg-rd').value.trim(), lg = $(prefix + '-rotdeg-lg').value.trim();
+    var v = rot === 'RD' ? rd : rot === 'LG' ? lg : (rd || lg);
+    return v === '' ? '' : Number(v);
+  }
+  function setDeg(prefix, rot, val) {
+    $(prefix + '-rotdeg-rd').value = ''; $(prefix + '-rotdeg-lg').value = '';
+    if (val === '' || val == null) return;
+    $(prefix + '-rotdeg-' + (rot === 'LG' ? 'lg' : 'rd')).value = val;
+  }
+
+  /* Kalenderwoche nach ISO 8601 (Montag = Wochenbeginn, Woche 1 enthält den 4. Januar) */
+  function getKW(dateStr) {
+    var p = String(dateStr).split('-');
+    if (p.length !== 3) return '';
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    var tag = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - tag); // Donnerstag der Woche bestimmt das Jahr
+    var jahr = d.getUTCFullYear();
+    var woche = Math.ceil(((d - Date.UTC(jahr, 0, 1)) / 86400000 + 1) / 7);
+    return 'KW ' + woche + ' / ' + jahr;
+  }
+  function updateKW() { var v = $('f-liefer').value; $('f-kw').value = v ? getKW(v) : ''; }
+
   function collect() {
     var pos = [];
     document.querySelectorAll('#rows tr').forEach(function (tr) {
@@ -387,21 +424,21 @@
     return {
       komNr: $('f-com').value.trim(),
       datum: $('f-datum').value,
-      lieferzeit: $('f-liefer').value.trim(),
+      deliveryDate: $('f-liefer').value,
       menge: menge === '' ? '' : Number(menge),
       motor: motorState || '',
       fanType: $('f-fantyp').value.trim(),
       fanKw: $('f-fankw').value.trim(),
       fanRotation: radioVal('fan-rot'),
+      fanRotationDeg: degVal('f', radioVal('fan-rot')),
       fanArr: $('f-arr').value.trim(),
       fanHz: radioVal('fan-hz'),
       impellerType: $('f-imptyp').value.trim(),
       impellerKw: $('f-impkw').value.trim(),
       impellerRotation: radioVal('imp-rot'),
+      impellerRotationDeg: degVal('i', radioVal('imp-rot')),
       impellerHz: radioVal('imp-hz'),
       inletCone: $('f-cone').checked,
-      inletConeSpec: $('f-conespec').value.trim(),
-      maxRpm: $('f-rpm').value.trim(),
       classe: radioVal('klasse'),
       remarks: $('f-bem').value,
       positionen: pos
@@ -411,22 +448,23 @@
   function fillForm(r) {
     $('f-com').value = r.komNr || '';
     $('f-datum').value = r.datum || '';
-    $('f-liefer').value = r.lieferzeit || '';
+    $('f-liefer').value = r.deliveryDate || '';
+    updateKW();
     $('f-menge').value = r.menge == null ? '' : r.menge;
     motorState = null;
     setMotor(r.motor === 'with' || r.motor === 'without' ? r.motor : null);
     $('f-fantyp').value = r.fanType || '';
     $('f-fankw').value = r.fanKw || '';
     setRadio('fan-rot', r.fanRotation);
+    setDeg('f', r.fanRotation, r.fanRotationDeg);
     $('f-arr').value = r.fanArr || '';
     setRadio('fan-hz', r.fanHz);
     $('f-imptyp').value = r.impellerType || '';
     $('f-impkw').value = r.impellerKw || '';
     setRadio('imp-rot', r.impellerRotation);
+    setDeg('i', r.impellerRotation, r.impellerRotationDeg);
     setRadio('imp-hz', r.impellerHz);
     $('f-cone').checked = !!r.inletCone;
-    $('f-conespec').value = r.inletConeSpec || '';
-    $('f-rpm').value = r.maxRpm || '';
     setRadio('klasse', r.classe);
     $('f-bem').value = r.remarks || '';
     $('rows').innerHTML = '';
