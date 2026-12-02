@@ -222,7 +222,7 @@
       <label class="lbl">Date (Datum)<input type="date" id="f-datum"></label>
       <div class="lbl">Delivery Date (Lieferdatum)
         <input type="date" id="f-liefer" oninput="updateKW()">
-        <input type="text" id="f-kw" readonly tabindex="-1" placeholder="KW – / ––––">
+        <input type="text" id="f-kw" readonly tabindex="-1">
       </div>
       <label class="lbl">Quantity (Menge) PCS<input type="number" id="f-menge" min="0"></label>
     </div>
@@ -240,8 +240,8 @@
             <div class="zeile">
               <span class="grp-label">Rotation (Drehrichtung)</span>
               <div class="rot-stack">
-                <label><input type="radio" name="fan-rot" value="RD"> RD <input type="number" class="deg" id="f-rotdeg-rd" min="0" max="360" placeholder="0–360°"></label>
-                <label><input type="radio" name="fan-rot" value="LG"> LG <input type="number" class="deg" id="f-rotdeg-lg" min="0" max="360" placeholder="0–360°"></label>
+                <label><input type="radio" name="fan-rot" value="RD"> RD <input type="number" class="deg" id="f-rotdeg-rd" min="0" max="360"></label>
+                <label><input type="radio" name="fan-rot" value="LG"> LG <input type="number" class="deg" id="f-rotdeg-lg" min="0" max="360"></label>
               </div>
             </div>
             <div class="zeile">
@@ -297,8 +297,8 @@
         <div class="zeile" style="margin-top:6px;">
           <span class="grp-label">Rotation (Drehrichtung)</span>
           <div class="rot-stack">
-            <label><input type="radio" name="imp-rot" value="RD"> RD <input type="number" class="deg" id="i-rotdeg-rd" min="0" max="360" placeholder="0–360°"></label>
-            <label><input type="radio" name="imp-rot" value="LG"> LG <input type="number" class="deg" id="i-rotdeg-lg" min="0" max="360" placeholder="0–360°"></label>
+            <label><input type="radio" name="imp-rot" value="RD"> RD <input type="number" class="deg" id="i-rotdeg-rd" min="0" max="360"></label>
+            <label><input type="radio" name="imp-rot" value="LG"> LG <input type="number" class="deg" id="i-rotdeg-lg" min="0" max="360"></label>
           </div>
           <span class="grp-label" style="margin-left:18px;">Frequency (Frequenz)</span>
           <div class="radios">
