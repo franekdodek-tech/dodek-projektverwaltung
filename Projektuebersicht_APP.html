@@ -1895,6 +1895,7 @@
                 <div class="subnav" id="subnavTools">
                     <button class="subnav-item" data-subnav-tool="spedition" onclick="navToTool('spedition')">🚚 Speditionsaufträge</button>
                     <button class="subnav-item" data-subnav-tool="bestellung" onclick="navToTool('bestellung')">🔧 Filter / Ventilatoren</button>
+                    <button class="subnav-item" data-subnav-tool="mz" onclick="navToTool('mz')">📄 MZ Bestellblatt</button>
                 </div>
 
                 <button class="nav-item" id="editorButton" data-view="editor" onclick="showView('editor')" style="display:none;">📝 Projekt bearbeiten</button>
@@ -2409,6 +2410,10 @@
                         style="padding:14px 24px;font-size:14px;font-weight:600;border-radius:8px;border:2px solid #366092;background:white;color:#366092;cursor:pointer;">
                     🔧 Filter / Ventilator Bestellungen
                 </button>
+                <button id="toolBtnMz" onclick="showTool('mz')"
+                        style="padding:14px 24px;font-size:14px;font-weight:600;border-radius:8px;border:2px solid #366092;background:white;color:#366092;cursor:pointer;">
+                    📄 MZ Bestellblatt
+                </button>
             </div>
             <div id="toolFrameSpedition" style="display:block;">
                 <iframe id="iframeSpedition" src="spedition.html"
@@ -2416,6 +2421,10 @@
             </div>
             <div id="toolFrameBestellung" style="display:none;">
                 <iframe id="iframeBestellung" src="bestellung.html"
+                        style="width:100%;height:85vh;border:1px solid #ddd;border-radius:4px;"></iframe>
+            </div>
+            <div id="toolFrameMz" style="display:none;">
+                <iframe id="iframeMz" src="mz_bestellblatt.html"
                         style="width:100%;height:85vh;border:1px solid #ddd;border-radius:4px;"></iframe>
             </div>
         </div>
@@ -7274,7 +7283,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.95';
+        const APP_VERSION = 'v1.6.96';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12720,6 +12729,9 @@ function applyPermissions() {
         function showTool(tool) {
             document.getElementById('toolFrameSpedition').style.display = tool === 'spedition' ? 'block' : 'none';
             document.getElementById('toolFrameBestellung').style.display = tool === 'bestellung' ? 'block' : 'none';
+            document.getElementById('toolFrameMz').style.display = tool === 'mz' ? 'block' : 'none';
+            document.getElementById('toolBtnMz').style.background = tool === 'mz' ? '#366092' : 'white';
+            document.getElementById('toolBtnMz').style.color = tool === 'mz' ? 'white' : '#366092';
             document.getElementById('toolBtnSpedition').style.background = tool === 'spedition' ? '#366092' : 'white';
             document.getElementById('toolBtnSpedition').style.color = tool === 'spedition' ? 'white' : '#366092';
             document.getElementById('toolBtnBestellung').style.background = tool === 'bestellung' ? '#366092' : 'white';

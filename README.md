@@ -10,9 +10,10 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.95 |
+| `Projektuebersicht_APP.html` | v1.6.96 |
 | `spedition.html` | v0.6.0 |
 | `bestellung.html` | v0.6.0 |
+| `mz_bestellblatt.html` | v0.1.0 |
 
 ---
 
@@ -74,6 +75,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 ### 🛠️ Tools (iframe-Apps)
 - **spedition.html** — Speditionsaufträge mit Adressbuch
 - **bestellung.html** — Filter- und Ventilator-Bestellformulare
+- **mz_bestellblatt.html** — ausfüllbares Bestellformular für Ventilatoren/Zubehör bei MZ Aspiratori (Drucken / PDF, kein SharePoint)
 - Beide über postMessage-Bridge mit Hub verbunden, Daten in SharePoint
 
 ---

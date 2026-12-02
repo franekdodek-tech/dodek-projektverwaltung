@@ -21,6 +21,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 ├── Projektuebersicht_APP.html   ← Haupt-App (diese Datei wird am häufigsten geändert)
 ├── spedition.html               ← Companion-Tool Speditionsaufträge
 ├── bestellung.html              ← Companion-Tool Filter/Ventilatoren-Bestellung
+├── mz_bestellblatt.html         ← Companion-Tool MZ Aspiratori Bestellblatt (reines Druckformular, ohne SharePoint)
 ├── index.html                   ← Weiterleitung (meta refresh) auf Projektuebersicht_APP.html für GitHub Pages
 ├── msal-browser.min.js          ← MSAL-Bibliothek (NICHT ANFASSEN)
 ├── README.md                    ← Projektbeschreibung, Funktionsumfang, SharePoint-Listen, Phasenstatus
@@ -31,9 +32,10 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.95 |
+| `Projektuebersicht_APP.html` | v1.6.96 |
 | `spedition.html` | v0.6.0 |
 | `bestellung.html` | v0.6.0 |
+| `mz_bestellblatt.html` | v0.1.0 |
 
 - `Projektuebersicht_APP.html`: Version steht als `const APP_VERSION = 'v...'` im JS-Block.
 - `spedition.html` / `bestellung.html`: kein `APP_VERSION`; die Version ist fest im `<title>` und in einem `<span>` im Header eingetragen (jeweils beide Stellen ändern).
@@ -238,7 +240,7 @@ print(f'Endtiefe: {depth}')
 | `contactsView` | Kunden & Lieferanten |
 | `articlesView` | Artikelstamm |
 | `anlagenView` | Anlagen (Liste, Detail, Neuanlage; ab v1.6.63) |
-| `toolsView` | iframe-Einbettung spedition.html / bestellung.html |
+| `toolsView` | iframe-Einbettung spedition.html / bestellung.html / mz_bestellblatt.html |
 | `editorView` | Projektbearbeitung (admin/editor) |
 | `settingsView` | Einstellungen (admin only) |
 | `statisticsView` | Statistiken |

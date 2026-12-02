@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MZ Aspiratori Bestellblatt | Dodek Technik · v0.1.0</title>
+<style>
+  :root {
+    --rot: #CC0000;
+    --schwarz: #1a1a1a;
+    --grau-hell: #f5f5f5;
+    --grau-mittel: #ddd;
+    --grau-dunkel: #888;
+    --linie: #ccc;
+    --font: 'Arial Narrow', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    font-size: 11px;
+    color: var(--schwarz);
+    background: #d8d8d8;
+    min-height: 100vh;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .seite {
+    background: white;
+    width: 210mm;
+    min-height: 297mm;
+    margin: 16px auto 30px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.2);
+    overflow: hidden;
+  }
+  .inhalt { padding: 8mm 14mm 10mm; }
+
+  /* ── KOPF: roter Balken ── */
+  .kopf {
+    background: var(--rot);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5mm 14mm;
+  }
+  .logo-box {
+    background: white;
+    padding: 3px 5px;
+    line-height: 0;
+  }
+  .logo-box img { height: 15mm; width: auto; display: block; }
+  .kopf-titel { text-align: right; font-size: 20px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; line-height: 1.15; }
+  .kopf-titel small { display: block; font-size: 9px; font-weight: 400; letter-spacing: 1.2px; opacity: 0.9; }
+
+  /* ── ADRESSEN ── */
+  .adressen { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
+  .adresse { font-size: 11px; line-height: 1.5; }
+  .adresse strong { font-size: 12px; }
+  .adresse.rechts { text-align: right; }
+  .adr-label { font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--grau-dunkel); margin-bottom: 2px; }
+
+  .titelzeile { text-align: center; margin: 4px 0 10px; padding-bottom: 6px; border-bottom: 3px solid var(--rot); }
+  .titelzeile h1 { font-size: 21px; font-weight: 900; letter-spacing: 0.5px; }
+  .titelzeile div { font-size: 11px; color: var(--grau-dunkel); }
+
+  /* ── FELDER ── */
+  .lbl { display: flex; flex-direction: column; gap: 2px; font-size: 9.5px; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.3px; }
+  .lbl input[type=text], .lbl input[type=number], .lbl input[type=date], .lbl textarea, .ii {
+    font-family: var(--font); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0;
+    color: var(--schwarz);
+    border: 1px solid var(--linie); border-radius: 2px; padding: 4px 6px; background: white; width: 100%;
+  }
+  .lbl textarea { min-height: 60px; resize: vertical; }
+  .lbl input:focus, .lbl textarea:focus, .ii:focus { outline: 2px solid var(--rot); outline-offset: -1px; }
+
+  .meta-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1.3fr 0.8fr; gap: 8px;
+    background: var(--grau-hell); border: 1px solid var(--grau-mittel);
+    padding: 7px 8px; margin-bottom: 10px;
+  }
+
+  .section { border: 1px solid var(--grau-mittel); margin-bottom: 9px; page-break-inside: avoid; }
+  .section-header {
+    background: var(--schwarz); color: white; padding: 4px 8px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+  }
+  .section-header span { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.8; }
+  .section-body { padding: 8px; }
+  .hint { font-size: 9px; color: var(--grau-dunkel); margin-bottom: 6px; }
+
+  .fan-grid { display: grid; grid-template-columns: 0.9fr 1.4fr; gap: 14px; }
+  .spalte { display: flex; flex-direction: column; gap: 8px; }
+  .zeile { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grp-label { font-size: 9.5px; font-weight: 700; color: #444; text-transform: uppercase; letter-spacing: 0.3px; min-width: 95px; }
+  .radios { display: flex; gap: 14px; align-items: center; }
+  .radios label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+  .radios input { accent-color: var(--rot); width: 14px; height: 14px; }
+
+  /* Motor-Toggle */
+  .toggle { display: inline-flex; gap: 6px; }
+  .toggle button {
+    font-family: var(--font); font-size: 12px; font-weight: 700; padding: 4px 12px;
+    border: 1px solid #aaa; background: white; color: var(--schwarz); border-radius: 3px; cursor: pointer;
+  }
+  .toggle button.aktiv { background: var(--rot); border-color: var(--rot); color: white; }
+  .toggle button.inaktiv { text-decoration: line-through; color: #aaa; background: #f0f0f0; border-color: #ddd; }
+
+  /* Zeilenliste */
+  table.liste { width: 100%; border-collapse: collapse; }
+  table.liste th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: 0.3px; color: #444; padding: 2px 4px; border-bottom: 1px solid var(--linie); }
+  table.liste td { padding: 3px 4px; vertical-align: middle; }
+  table.liste .c-qty { width: 60px; }
+  table.liste .c-part { width: 170px; }
+  table.liste .c-x { width: 26px; text-align: center; }
+  .btn-x { border: none; background: none; color: var(--rot); font-size: 15px; font-weight: 700; cursor: pointer; line-height: 1; }
+  .btn-add {
+    margin-top: 6px; padding: 4px 12px; font-family: var(--font); font-size: 11px; font-weight: 700;
+    border: 1px solid #bbb; background: white; border-radius: 3px; cursor: pointer;
+  }
+  .btn-add:hover { background: var(--grau-hell); }
+
+  .unter { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--rot); margin: 0 0 6px; }
+  .unter + .zeile { margin-bottom: 4px; }
+  .trenner { border: none; border-top: 1px dashed var(--linie); margin: 8px 0; }
+
+  .cb { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+  .cb input { accent-color: var(--rot); width: 14px; height: 14px; }
+
+  .druck-bar { text-align: center; margin: 14px 0 0; }
+  .btn-druck {
+    padding: 9px 26px; background: var(--rot); color: white; border: none;
+    font-family: var(--font); font-size: 12px; font-weight: 700; letter-spacing: 0.8px;
+    cursor: pointer; border-radius: 3px;
+  }
+  .btn-druck:hover { background: #a00; }
+
+  @media print {
+    body { background: white; font-size: 9.5px; }
+    .seite { box-shadow: none; margin: 0; width: 100%; min-height: 0; }
+    .inhalt { padding: 6mm 12mm 6mm; }
+    .kopf { padding: 4mm 12mm; }
+    .druck-bar, .btn-add, .btn-x, .no-print { display: none !important; }
+    .lbl input, .lbl textarea, .ii { border: none !important; border-bottom: 1px solid #999 !important; border-radius: 0; padding-left: 0; }
+    .lbl textarea { resize: none; }
+    .meta-grid { padding: 5px 6px; }
+    .section { margin-bottom: 5px; }
+    .section-body { padding: 5px 6px; }
+    .toggle button { border: none; padding: 0 8px; }
+    .toggle button:not(.aktiv):not(.inaktiv) { color: var(--schwarz); }
+    @page { size: A4; margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="seite">
+
+  <!-- 1. KOPF -->
+  <div class="kopf">
+    <div class="logo-box"><img src="DT-Logo.png" alt="Dodek Technik"></div>
+    <div class="kopf-titel">MZ Aspiratori — Order Form<small>Dodek Technik · Bestellformular</small></div>
+  </div>
+
+  <div class="inhalt">
+
+    <!-- 2. ADRESSEN -->
+    <div class="adressen">
+      <div class="adresse">
+        <div class="adr-label">From (Absender)</div>
+        <strong>Dodek Technik GmbH &amp; Co. KG</strong><br>
+        Lanzstraße 2<br>
+        D-88410 Bad Wurzach
+      </div>
+      <div class="adresse rechts">
+        <div class="adr-label">To (Empfänger)</div>
+        <strong>MZ Aspiratori S.P.A.</strong><br>
+        Via Raibano, 2<br>
+        I-47030 San Mauro Pascoli (FC), Italia<br>
+        Fax: 0039-051-802974<br>
+        E-Mail: ordini@mzaspiratori.com
+      </div>
+    </div>
+
+    <!-- 3. TITEL -->
+    <div class="titelzeile">
+      <h1>ORDER – FAN AND ACCESSORY</h1>
+      <div>(Bestellung – Ventilator und Zubehör)</div>
+    </div>
+
+    <!-- 4. KOPFDATEN -->
+    <div class="meta-grid">
+      <label class="lbl">COM (Kom.-Nr.)<input type="text" id="f-com"></label>
+      <label class="lbl">Date (Datum)<input type="date" id="f-datum"></label>
+      <label class="lbl">Delivery Time (Lieferzeit)<input type="text" id="f-liefer" placeholder="e.g. Week 12/2027"></label>
+      <label class="lbl">Quantity (Menge) PCS<input type="number" id="f-menge" min="0"></label>
+    </div>
+
+    <!-- 5. FAN -->
+    <div class="section">
+      <div class="section-header">FAN</div>
+      <div class="section-body fan-grid">
+        <div class="spalte">
+          <label class="lbl">Fan Type (Ventilatortyp)<input type="text" id="f-fantyp"></label>
+          <label class="lbl">Power / kW (Leistung)<input type="text" id="f-fankw"></label>
+        </div>
+        <div class="spalte">
+          <div class="zeile">
+            <span class="grp-label">Motor</span>
+            <div class="toggle">
+              <button type="button" id="mot-with" onclick="setMotor('with')">With Motor</button>
+              <button type="button" id="mot-without" onclick="setMotor('without')">Without Motor</button>
+            </div>
+          </div>
+          <div class="zeile">
+            <span class="grp-label">Rotation (Drehrichtung)</span>
+            <div class="radios">
+              <label><input type="radio" name="fan-rot" value="RD"> RD</label>
+              <label><input type="radio" name="fan-rot" value="LG"> LG</label>
+            </div>
+          </div>
+          <div class="zeile">
+            <label class="lbl" style="flex:1;">Arr. (Anordnung)<input type="text" id="f-arr"></label>
+          </div>
+          <div class="zeile">
+            <span class="grp-label">Frequency (Frequenz)</span>
+            <div class="radios">
+              <label><input type="radio" name="fan-hz" value="50"> 50 Hz</label>
+              <label><input type="radio" name="fan-hz" value="60"> 60 Hz</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. ZUBEHÖR -->
+    <div class="section">
+      <div class="section-header">Order Options / Accessories <span>(Bestelloptionen / Zubehör)</span></div>
+      <div class="section-body">
+        <div class="hint">Accessories to the complete fan unit — also used for spare parts (Zubehör zum Ventilator — auch für Ersatzteile)</div>
+        <table class="liste">
+          <thead>
+            <tr>
+              <th class="c-qty">Qty (Menge)</th>
+              <th class="c-part">Part No. (Art.-Nr. Hersteller)</th>
+              <th>Description / Options (Bezeichnung / Optionen)</th>
+              <th class="c-x no-print"></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <button type="button" class="btn-add" onclick="addRow()">+ Add line (Zeile hinzufügen)</button>
+      </div>
+    </div>
+
+    <!-- 7. ERSATZTEILE -->
+    <div class="section">
+      <div class="section-header">Spare Parts <span>(Ersatzteile)</span></div>
+      <div class="section-body">
+        <div class="unter">Impeller (Laufrad)</div>
+        <div class="zeile">
+          <label class="lbl" style="flex:1.4;">Impeller Type<input type="text" id="f-imptyp"></label>
+          <label class="lbl" style="flex:1;">Power / kW (Leistung)<input type="text" id="f-impkw"></label>
+        </div>
+        <div class="zeile" style="margin-top:6px;">
+          <span class="grp-label">Rotation (Drehrichtung)</span>
+          <div class="radios">
+            <label><input type="radio" name="imp-rot" value="RD"> RD</label>
+            <label><input type="radio" name="imp-rot" value="LG"> LG</label>
+          </div>
+          <span class="grp-label" style="margin-left:18px;">Frequency (Frequenz)</span>
+          <div class="radios">
+            <label><input type="radio" name="imp-hz" value="50"> 50 Hz</label>
+            <label><input type="radio" name="imp-hz" value="60"> 60 Hz</label>
+          </div>
+        </div>
+
+        <hr class="trenner">
+
+        <div class="unter">Inlet Cone (Einströmdüse)</div>
+        <div class="zeile">
+          <label class="cb"><input type="checkbox" id="f-cone"> Inlet Cone (Einströmdüse) — Yes / Ja</label>
+          <label class="lbl" style="flex:1;min-width:200px;">Specification (Angabe)<input type="text" id="f-conespec"></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. TECHNISCHE DETAILS -->
+    <div class="section">
+      <div class="section-header">Technical Details <span>(Technische Details)</span></div>
+      <div class="section-body">
+        <div class="zeile">
+          <label class="lbl" style="width:160px;">Max. RPM (Max. Drehzahl)<input type="text" id="f-rpm"></label>
+          <span class="grp-label" style="margin-left:14px;">Performance Class (Klasse)</span>
+          <div class="radios">
+            <label><input type="radio" name="klasse" value="1"> Classe 1</label>
+            <label><input type="radio" name="klasse" value="2"> Classe 2</label>
+            <label><input type="radio" name="klasse" value="3"> Classe 3</label>
+          </div>
+        </div>
+        <label class="lbl" style="margin-top:8px;">Remarks (Bemerkungen)<textarea id="f-bem"></textarea></label>
+      </div>
+    </div>
+
+    <!-- 9. DRUCKEN -->
+    <div class="druck-bar">
+      <button type="button" class="btn-druck" onclick="window.print()">🖨 Print / Save as PDF (Drucken / Als PDF speichern)</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  var motorState = null; // 'with' | 'without' | null
+
+  function setMotor(val) {
+    motorState = (motorState === val) ? null : val;
+    var w = document.getElementById('mot-with'), wo = document.getElementById('mot-without');
+    w.className = ''; wo.className = '';
+    if (motorState === 'with') { w.className = 'aktiv'; wo.className = 'inaktiv'; }
+    else if (motorState === 'without') { wo.className = 'aktiv'; w.className = 'inaktiv'; }
+  }
+
+  function addRow() {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td class="c-qty"><input type="number" class="ii" min="0"></td>' +
+      '<td class="c-part"><input type="text" class="ii"></td>' +
+      '<td><input type="text" class="ii"></td>' +
+      '<td class="c-x"><button type="button" class="btn-x" title="Remove line (Zeile entfernen)" onclick="removeRow(this)">✕</button></td>';
+    document.getElementById('rows').appendChild(tr);
+    updateRemoveButtons();
+  }
+
+  function removeRow(btn) {
+    var tbody = document.getElementById('rows');
+    if (tbody.children.length <= 1) return;
+    btn.closest('tr').remove();
+    updateRemoveButtons();
+  }
+
+  function updateRemoveButtons() {
+    var rows = document.querySelectorAll('#rows tr');
+    rows.forEach(function (r) {
+      r.querySelector('.btn-x').style.visibility = rows.length > 1 ? 'visible' : 'hidden';
+    });
+  }
+
+  document.getElementById('f-datum').value = new Date().toISOString().slice(0, 10);
+  addRow();
+</script>
+</body>
+</html>
