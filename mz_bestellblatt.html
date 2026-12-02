@@ -34,25 +34,20 @@
     box-shadow: 0 2px 16px rgba(0,0,0,0.2);
     overflow: hidden;
   }
-  .inhalt { padding: 8mm 14mm 10mm; }
+  .inhalt { padding: 4mm 14mm 10mm; }
 
   /* ── KOPF: roter Balken ── */
-  .kopf {
-    background: var(--rot);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 5mm 14mm;
+  /* Maße wie Kopfbalken im UVV-Prüfbuch-PDF: Logo 18 mm hoch (8 mm vom oberen Rand, 5 mm vom rechten),
+     Balken über volle Breite, fluchtend mit dem senkrechten Strich des "D" (Logo-Zeilen 173–513 von 1328) */
+  .kopf { position: relative; height: 26mm; }
+  .kopf-bar {
+    position: absolute; left: 0; right: 0;
+    top: calc(8mm + 18mm * 173 / 1328); height: calc(18mm * 341 / 1328);
+    background: var(--rot); color: white;
+    display: flex; align-items: center; padding-left: 18mm;
+    font-size: 11pt; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; white-space: nowrap;
   }
-  .logo-box {
-    background: white;
-    padding: 3px 5px;
-    line-height: 0;
-  }
-  .logo-box img { height: 15mm; width: auto; display: block; }
-  .kopf-titel { text-align: right; font-size: 20px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; line-height: 1.15; }
-  .kopf-titel small { display: block; font-size: 9px; font-weight: 400; letter-spacing: 1.2px; opacity: 0.9; }
+  .kopf img { position: absolute; right: 5mm; top: 8mm; height: 18mm; width: auto; display: block; background: white; }
 
   /* ── ADRESSEN ── */
   .adressen { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
@@ -139,8 +134,7 @@
   @media print {
     body { background: white; font-size: 9.5px; }
     .seite { box-shadow: none; margin: 0; width: 100%; min-height: 0; }
-    .inhalt { padding: 6mm 12mm 6mm; }
-    .kopf { padding: 4mm 12mm; }
+    .inhalt { padding: 3mm 12mm 6mm; }
     .druck-bar, .btn-add, .btn-x, .no-print { display: none !important; }
     .lbl input, .lbl textarea, .ii { border: none !important; border-bottom: 1px solid #999 !important; border-radius: 0; padding-left: 0; }
     .lbl textarea { resize: none; }
@@ -159,8 +153,8 @@
 
   <!-- 1. KOPF -->
   <div class="kopf">
-    <div class="logo-box"><img src="DT-Logo.png" alt="Dodek Technik"></div>
-    <div class="kopf-titel">MZ Aspiratori — Order Form<small>Dodek Technik · Bestellformular</small></div>
+    <div class="kopf-bar">MZ Aspiratori — Order Form</div>
+    <img src="DT-Logo.png" alt="Dodek Technik">
   </div>
 
   <div class="inhalt">
@@ -170,15 +164,13 @@
       <div class="adresse">
         <div class="adr-label">From (Absender)</div>
         <strong>Dodek Technik GmbH &amp; Co. KG</strong><br>
-        Lanzstraße 2<br>
+        Stocket 3<br>
         D-88410 Bad Wurzach
       </div>
       <div class="adresse rechts">
         <div class="adr-label">To (Empfänger)</div>
-        <strong>MZ Aspiratori S.P.A.</strong><br>
-        Via Raibano, 2<br>
-        I-47030 San Mauro Pascoli (FC), Italia<br>
-        Fax: 0039-051-802974<br>
+        <strong>MZ ASPIRATORI S.p.A.</strong><br>
+        Via Certani, 7 – 40054 BUDRIO – BO – Italy<br>
         E-Mail: ordini@mzaspiratori.com
       </div>
     </div>
