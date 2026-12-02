@@ -396,7 +396,7 @@
 
   // Dateiname für „Als PDF speichern“ über document.title
   function pdfName() {
-    var datum = $('f-liefer').value; // YYYY-MM-DD (Delivery Date)
+    var datum = $('f-datum').value; // YYYY-MM-DD (Dokumentdatum)
     var datePart = datum ? datum.slice(2) : '';
     var com = $('f-com').value.trim();
     var typePart = $('f-fantyp').value.trim() || $('f-imptyp').value.trim();
@@ -405,7 +405,8 @@
     if (com) parts.push(com);
     parts.push('MZ');
     if (typePart) parts.push(typePart);
-    return parts.join(' ');
+    // in Windows-Dateinamen unzulässige Zeichen durch „-“ ersetzen
+    return parts.join(' ').replace(/[\\\/:*?"<>|]/g, '-');
   }
 
   function printForm() {
