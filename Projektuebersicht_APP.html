@@ -7284,7 +7284,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.97';
+        const APP_VERSION = 'v1.6.98';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -7431,6 +7431,7 @@ function applyPermissions() {
             renderArticles();
         }
         window.toggleArticleView = toggleArticleView;
+        window.renderArticles = renderArticles; // vom onchange-Attribut des Gruppenfilters aufgerufen
 
         function populateGroupFilter() {
             const sel = document.getElementById('articleGroupFilter');

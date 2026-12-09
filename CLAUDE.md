@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.97 |
+| `Projektuebersicht_APP.html` | v1.6.98 |
 | `spedition.html` | v0.6.0 |
 | `bestellung.html` | v0.6.0 |
 | `mz_bestellblatt.html` | v0.2.0 |
