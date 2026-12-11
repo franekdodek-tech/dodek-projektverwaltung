@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Speditionsauftrag · v0.6.1</title>
+<title>Speditionsauftrag · v0.6.2</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
@@ -97,7 +97,7 @@
     <button type="button" class="primary" onclick="printPdf()">🖨️ PDF erzeugen</button>
     <button type="button" onclick="exportJson()">📤 JSON exportieren</button>
     <label class="filebtn">📥 JSON importieren<input type="file" accept=".json,application/json" onchange="handleJsonImportSP(this)"></label>
-    <span style="font-size:10px;color:rgba(255,255,255,0.6);margin-left:8px;align-self:center;">v0.6.1</span>
+    <span style="font-size:10px;color:rgba(255,255,255,0.6);margin-left:8px;align-self:center;">v0.6.2</span>
   </div>
 </header>
 
@@ -817,7 +817,7 @@ function applyContact(blockPrefix, c) {
         telefon: person.phone || c.phone || '',
         strasse: c.street || '',
         plzOrt: plzOrt,
-        oeffnungszeiten: isSupplier(c) ? (c.openingHours || '') : ''
+        oeffnungszeiten: c.openingHours || ''
     };
     Object.keys(values).forEach(f => {
         const el = document.querySelector(`[data-field="${blockPrefix}.${f}"]`);

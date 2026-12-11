@@ -2816,7 +2816,7 @@
                     </div>
                     <div class="form-group">
                         <label>Typ *</label>
-                        <select id="cm_contactType" onchange="toggleContactOpeningHours()">
+                        <select id="cm_contactType">
                             <option value="Kunde">Kunde</option>
                             <option value="Lieferant">Lieferant</option>
                             <option value="Kunde & Lieferant">Kunde & Lieferant</option>
@@ -2861,7 +2861,7 @@
                         <label>E-Mail</label>
                         <input type="email" id="cm_email" placeholder="info@firma.de">
                     </div>
-                    <div class="form-group" id="cm_openingHoursGroup" style="grid-column:1/-1; display:none;">
+                    <div class="form-group" style="grid-column:1/-1;">
                         <label>Öffnungszeiten</label>
                         <input type="text" id="cm_openingHours" maxlength="255" placeholder="z.B. Mo–Do 7–16 Uhr, Fr 7–12 Uhr">
                     </div>
@@ -6924,19 +6924,10 @@ function applyPermissions() {
             document.getElementById('cm_tags').value = c.tags || '';
             document.getElementById('cm_notes').value = c.notes || '';
             document.getElementById('cm_openingHours').value = c.openingHours || '';
-            toggleContactOpeningHours();
 
             renderContactPersonsList(c.contactPersons || []);
             modal.style.display = 'flex';
         }
-
-        // Öffnungszeiten nur bei Lieferanten anzeigen; der Wert bleibt beim Typwechsel erhalten
-        function toggleContactOpeningHours() {
-            const type = document.getElementById('cm_contactType').value;
-            document.getElementById('cm_openingHoursGroup').style.display =
-                (type === 'Lieferant' || type === 'Kunde & Lieferant') ? '' : 'none';
-        }
-        window.toggleContactOpeningHours = toggleContactOpeningHours;
 
         function closeContactModal() {
             document.getElementById('contactModal').style.display = 'none';
@@ -7315,7 +7306,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.99';
+        const APP_VERSION = 'v1.6.100';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
