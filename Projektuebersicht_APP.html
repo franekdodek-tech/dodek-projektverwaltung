@@ -2816,7 +2816,7 @@
                     </div>
                     <div class="form-group">
                         <label>Typ *</label>
-                        <select id="cm_contactType">
+                        <select id="cm_contactType" onchange="toggleContactOpeningHours()">
                             <option value="Kunde">Kunde</option>
                             <option value="Lieferant">Lieferant</option>
                             <option value="Kunde & Lieferant">Kunde & Lieferant</option>
@@ -2860,6 +2860,10 @@
                     <div class="form-group" style="grid-column:1/-1;">
                         <label>E-Mail</label>
                         <input type="email" id="cm_email" placeholder="info@firma.de">
+                    </div>
+                    <div class="form-group" id="cm_openingHoursGroup" style="grid-column:1/-1; display:none;">
+                        <label>Öffnungszeiten</label>
+                        <input type="text" id="cm_openingHours" maxlength="255" placeholder="z.B. Mo–Do 7–16 Uhr, Fr 7–12 Uhr">
                     </div>
                     <div class="form-group">
                         <label>Zahlungskonditionen</label>
@@ -4159,8 +4163,18 @@ function applyPermissions() {
 
         async function loadContactsFromSharePoint() {
             try {
-                const url = `${SP_CONFIG.siteUrl}/_api/web/lists(guid'${SP_CONFIG.guidContacts}')/items?$select=Id,Title,Title0,ContactType,Art,Street,PostalCode,City,Country,Phone,Email,ContactPersons,Category,PaymentTerms,Notes,Status,Tags&$top=500`;
-                const data = await spFetch(url);
+                const fields = 'Id,Title,Title0,ContactType,Art,Street,PostalCode,City,Country,Phone,Email,ContactPersons,Category,PaymentTerms,Notes,Status,Tags';
+                const itemsUrl = select => `${SP_CONFIG.siteUrl}/_api/web/lists(guid'${SP_CONFIG.guidContacts}')/items?$select=${select}&$top=500`;
+                let data;
+                try {
+                    data = await spFetch(itemsUrl(fields + ',OpeningHours'));
+                    window._contactsHasOpeningHours = true;
+                } catch(e) {
+                    // Fehlt die Spalte OpeningHours, Kontakte trotzdem laden
+                    if (!String(e.message).includes('OpeningHours')) throw e;
+                    data = await spFetch(itemsUrl(fields));
+                    window._contactsHasOpeningHours = false;
+                }
                 window.contactDatabase = {};
                 (data.value || []).forEach(item => {
                     try {
@@ -4186,7 +4200,8 @@ function applyPermissions() {
                             paymentTerms:   item.PaymentTerms || '',
                             notes:          item.Notes || '',
                             status:         item.Status || 'Aktiv',
-                            tags:           item.Tags || ''
+                            tags:           item.Tags || '',
+                            openingHours:   item.OpeningHours || ''
                         };
                         window.contactDatabase[item.Id] = contact;
                     } catch(e) {
@@ -4229,6 +4244,11 @@ function applyPermissions() {
                 Status:         contact.status || 'Aktiv',
                 Tags:           contact.tags || ''
             };
+            if (window._contactsHasOpeningHours) {
+                payload.OpeningHours = contact.openingHours || '';
+            } else if (contact.openingHours) {
+                throw new Error('Spalte "OpeningHours" fehlt in der Kontakte-Liste. Öffnungszeiten leeren oder Spalte anlegen und Seite neu laden.');
+            }
             console.log('saveContact payload:', JSON.stringify(payload, null, 2));
             if (contact._spId) {
                 const url = `${SP_CONFIG.siteUrl}/_api/web/lists(guid'${SP_CONFIG.guidContacts}')/items(${contact._spId})`;
@@ -6903,10 +6923,20 @@ function applyPermissions() {
             document.getElementById('cm_category').value = c.category || '';
             document.getElementById('cm_tags').value = c.tags || '';
             document.getElementById('cm_notes').value = c.notes || '';
+            document.getElementById('cm_openingHours').value = c.openingHours || '';
+            toggleContactOpeningHours();
 
             renderContactPersonsList(c.contactPersons || []);
             modal.style.display = 'flex';
         }
+
+        // Öffnungszeiten nur bei Lieferanten anzeigen; der Wert bleibt beim Typwechsel erhalten
+        function toggleContactOpeningHours() {
+            const type = document.getElementById('cm_contactType').value;
+            document.getElementById('cm_openingHoursGroup').style.display =
+                (type === 'Lieferant' || type === 'Kunde & Lieferant') ? '' : 'none';
+        }
+        window.toggleContactOpeningHours = toggleContactOpeningHours;
 
         function closeContactModal() {
             document.getElementById('contactModal').style.display = 'none';
@@ -6971,6 +7001,7 @@ function applyPermissions() {
                 category: document.getElementById('cm_category').value.trim(),
                 tags: document.getElementById('cm_tags').value.trim(),
                 notes: document.getElementById('cm_notes').value.trim(),
+                openingHours: document.getElementById('cm_openingHours').value.trim(),
                 contactPersons: window._contactPersonsTemp || []
             };
 
@@ -7284,7 +7315,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.98';
+        const APP_VERSION = 'v1.6.99';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12861,6 +12892,13 @@ function applyPermissions() {
                         const url = `${TOOL_SP_CONFIG.siteUrl}/_api/web/lists(guid'${TOOL_SP_CONFIG.guidMzBestellungen}')/items(${msg.spId})`;
                         await spToolFetch(url, { method:'DELETE', headers:{'IF-MATCH':'*'} });
                         source.postMessage({ type:'MZ_DELETE_RESULT', spId: msg.spId }, '*');
+                        break;
+                    }
+
+                    // ---- KONTAKTE (nur lesen, für den Kontakte-Dialog im Speditionsauftrag) ----
+                    case 'CONTACTS_LOAD': {
+                        if (!Object.keys(window.contactDatabase || {}).length) await window.loadContactsFromSharePoint();
+                        source.postMessage({ type:'CONTACTS_LOAD_RESULT', items: Object.values(window.contactDatabase || {}) }, '*');
                         break;
                     }
 

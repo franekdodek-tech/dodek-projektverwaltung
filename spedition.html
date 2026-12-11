@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Speditionsauftrag · v0.6.0</title>
+<title>Speditionsauftrag · v0.6.1</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
@@ -97,7 +97,7 @@
     <button type="button" class="primary" onclick="printPdf()">🖨️ PDF erzeugen</button>
     <button type="button" onclick="exportJson()">📤 JSON exportieren</button>
     <label class="filebtn">📥 JSON importieren<input type="file" accept=".json,application/json" onchange="handleJsonImportSP(this)"></label>
-    <span style="font-size:10px;color:rgba(255,255,255,0.6);margin-left:8px;align-self:center;">v0.6.0</span>
+    <span style="font-size:10px;color:rgba(255,255,255,0.6);margin-left:8px;align-self:center;">v0.6.1</span>
   </div>
 </header>
 
@@ -126,6 +126,8 @@
     <div class="body">
       <div class="abrow">
         <input type="text" class="ab-search" data-target="auftraggeber" list="adressbuch-list" placeholder="Gespeicherte Adresse suchen…">
+        <button type="button" onclick="openContactPicker('auftraggeber')">🔍 Aus Kontakten wählen</button>
+        <input type="hidden" data-field="auftraggeber.kontaktId">
         <button type="button" onclick="saveAddress('auftraggeber')">💾 Adresse speichern</button>
         <button type="button" onclick="copyFirmaFromFrachtzahler()">📋 Firma aus Frachtzahler</button>
       </div>
@@ -160,6 +162,8 @@
     <div class="body">
       <div class="abrow">
         <input type="text" class="ab-search" data-target="abholadresse" list="adressbuch-list" placeholder="Gespeicherte Adresse suchen…">
+        <button type="button" onclick="openContactPicker('abholadresse')">🔍 Aus Kontakten wählen</button>
+        <input type="hidden" data-field="abholadresse.kontaktId">
         <button type="button" onclick="saveAddress('abholadresse')">💾 Adresse speichern</button>
       </div>
       <div class="grid stacked">
@@ -187,6 +191,8 @@
     <div class="body">
       <div class="abrow">
         <input type="text" class="ab-search" data-target="empfaenger" list="adressbuch-list" placeholder="Gespeicherte Adresse suchen…">
+        <button type="button" onclick="openContactPicker('empfaenger')">🔍 Aus Kontakten wählen</button>
+        <input type="hidden" data-field="empfaenger.kontaktId">
         <button type="button" onclick="saveAddress('empfaenger')">💾 Adresse speichern</button>
       </div>
       <div class="grid stacked">
@@ -245,6 +251,8 @@
     <div class="body">
       <div class="abrow">
         <input type="text" class="ab-search" data-target="frachtzahler" list="adressbuch-list" placeholder="Gespeicherte Adresse suchen…">
+        <button type="button" onclick="openContactPicker('frachtzahler')">🔍 Aus Kontakten wählen</button>
+        <input type="hidden" data-field="frachtzahler.kontaktId">
         <button type="button" onclick="saveAddress('frachtzahler')">💾 Adresse speichern</button>
       </div>
       <div class="grid">
@@ -268,16 +276,16 @@ function emptyState(){
   return {
     datum: new Date().toISOString().slice(0,10),
     spediteurName: '', spediteurEmail: '',
-    auftraggeber: {firma:'', ansprechpartner:'', telefon:'', telefax:''},
+    auftraggeber: {firma:'', ansprechpartner:'', telefon:'', telefax:'', kontaktId:''},
     transportart: {stueckgut:false, ladungTeilladung:false, abholungNeutralisieren:false},
     abholDatum:'', abholUhrzeit:'', anlieferDatum:'', anlieferUhrzeit:'',
-    abholadresse: {firma:'', ansprechpartner:'', telefon:'', bemerkung:'', oeffnungszeiten:'', strasse:'', ladestelle:'', plzOrt:''},
+    abholadresse: {firma:'', ansprechpartner:'', telefon:'', bemerkung:'', oeffnungszeiten:'', strasse:'', ladestelle:'', plzOrt:'', kontaktId:''},
     beladeart: {rampe:false, stapler:false, kran:false, hebebuehne:false},
-    empfaenger: {firma:'', ansprechpartner:'', telefon:'', bestellnr:'', oeffnungszeiten:'', strasse:'', ladestelle:'', plzOrt:''},
+    empfaenger: {firma:'', ansprechpartner:'', telefon:'', bestellnr:'', oeffnungszeiten:'', strasse:'', ladestelle:'', plzOrt:'', kontaktId:''},
     entladeart: {rampe:false, stapler:false, kran:false, hebebuehne:false},
     sendungen: [ {anzahl:'',verpackungsart:'',inhalt:'',gewicht:'',masse:''}, {anzahl:'',verpackungsart:'',inhalt:'',gewicht:'',masse:''}, {anzahl:'',verpackungsart:'',inhalt:'',gewicht:'',masse:''} ],
     warenwert:'', transportversicherung:false, svsVerbotskunde:false,
-    frachtzahler: {adresse:'Dodek GmbH & Co. KG', komNr:''}
+    frachtzahler: {adresse:'Dodek GmbH & Co. KG', komNr:'', kontaktId:''}
   };
 }
 
@@ -369,6 +377,7 @@ function copyFirmaFromFrachtzahler(){
   const raw = (document.querySelector('[data-field="frachtzahler.adresse"]').value || '').split('\n')[0].trim();
   const el = document.querySelector('[data-field="auftraggeber.firma"]');
   if(el) el.value = raw || 'Dodek GmbH & Co. KG';
+  setKontaktId('auftraggeber', '');
 }
 
 /* ---------- Spediteur-Speicher (vereinfacht) ---------- */
@@ -578,7 +587,7 @@ function renderPrintHTML(s){
       ${field('Ansprechpartner', s.abholadresse.ansprechpartner)}
       ${field('Telefon', s.abholadresse.telefon)}
       ${field('Bemerkung', s.abholadresse.bemerkung)}
-      ${field('Öffnungszeiten', s.abholadresse.oeffnungszeiten)}
+      ${s.abholadresse.oeffnungszeiten ? field('Öffnungszeiten', s.abholadresse.oeffnungszeiten) : ''}
       ${field('Straße/Hausnr.', s.abholadresse.strasse)}
       ${field('Ladestelle/Tor', s.abholadresse.ladestelle)}
       ${field('PLZ/Ort/Ortsteil', s.abholadresse.plzOrt)}
@@ -589,7 +598,7 @@ function renderPrintHTML(s){
       ${field('Ansprechpartner', s.empfaenger.ansprechpartner)}
       ${field('Telefon', s.empfaenger.telefon)}
       ${field('Bestellnr.', s.empfaenger.bestellnr)}
-      ${field('Öffnungszeiten', s.empfaenger.oeffnungszeiten)}
+      ${s.empfaenger.oeffnungszeiten ? field('Öffnungszeiten', s.empfaenger.oeffnungszeiten) : ''}
       ${field('Straße/Hausnr.', s.empfaenger.strasse)}
       ${field('Ladestelle/Tor', s.empfaenger.ladestelle)}
       ${field('PLZ/Ort/Ortsteil', s.empfaenger.plzOrt)}
@@ -736,6 +745,7 @@ function refreshAddressListSP() {
 function getAddressBook() { return addressBook; }
 
 function applyAddressSP(blockPrefix, entry) {
+    setKontaktId(blockPrefix, ''); // Adressbuch-Eintrag hat keine Verknüpfung zu den Kontakten
     if (blockPrefix === 'frachtzahler') {
         const lines = [entry.firma, entry.strasse, entry.plzOrt].filter(Boolean);
         const el = document.querySelector('[data-field="frachtzahler.adresse"]');
@@ -766,6 +776,117 @@ function saveAddressSP(blockPrefix) {
     addressBook.push(entry);
     refreshAddressListSP();
     window.parent.postMessage({ type: 'ADDR_SAVE', data: entry, localId: entry.id }, '*');
+}
+
+/* ---- Kontakte-Auswahl (SharePoint-Kontakte via Hub) ---- */
+let contactList = null;      // null = noch nicht geladen
+let contactLoadError = '';
+let contactPickRender = null; // Neuzeichnen des offenen Dialogs
+
+window.addEventListener('message', function(e) {
+    const msg = e.data;
+    if (!msg) return;
+    if (msg.type === 'CONTACTS_LOAD_RESULT') { contactList = msg.items || []; contactLoadError = ''; }
+    else if (msg.type === 'ERROR' && msg.originalType === 'CONTACTS_LOAD') contactLoadError = msg.error;
+    else return;
+    if (contactPickRender) contactPickRender();
+});
+
+function setKontaktId(blockPrefix, id) {
+    const el = document.querySelector(`[data-field="${blockPrefix}.kontaktId"]`);
+    if (el) el.value = id;
+}
+
+function isSupplier(c) { return c.contactType === 'Lieferant' || c.contactType === 'Kunde & Lieferant'; }
+function isCustomer(c) { return c.contactType === 'Kunde' || c.contactType === 'Kunde & Lieferant'; }
+
+// Kopiert die Kontaktdaten in den Adressblock; spätere Änderungen am Kontakt wirken nicht auf den Auftrag
+function applyContact(blockPrefix, c) {
+    const person = (c.contactPersons || [])[0] || {};
+    const land = (c.country && c.country !== 'Deutschland') ? c.country : '';
+    const plzOrt = [[c.postalCode, c.city].filter(Boolean).join(' '), land].filter(Boolean).join(', ');
+    setKontaktId(blockPrefix, String(c.id));
+    if (blockPrefix === 'frachtzahler') {
+        const el = document.querySelector('[data-field="frachtzahler.adresse"]');
+        if (el) el.value = [c.name, c.street, plzOrt].filter(Boolean).join('\n');
+        return;
+    }
+    const values = {
+        firma: c.name || '',
+        ansprechpartner: person.name || '',
+        telefon: person.phone || c.phone || '',
+        strasse: c.street || '',
+        plzOrt: plzOrt,
+        oeffnungszeiten: isSupplier(c) ? (c.openingHours || '') : ''
+    };
+    Object.keys(values).forEach(f => {
+        const el = document.querySelector(`[data-field="${blockPrefix}.${f}"]`);
+        if (el) el.value = values[f];
+    });
+}
+
+// Aufbau wie die Artikelsuche in der Kalkulation (openStammPicker im Hub)
+function openContactPicker(blockPrefix) {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:10px;padding:20px;width:620px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+        <h3 style="margin:0 0 10px;font-size:16px;color:#1a1a2e;">🔍 Kontakt wählen</h3>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <input type="text" id="contactPickSearch" placeholder="Suchen nach Firma, Ort, Straße, Ansprechpartner…" style="flex:1;width:auto;min-width:220px;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:14px;">
+          <select id="contactPickType" style="width:auto;padding:8px;border:1px solid #ddd;border-radius:6px;font-size:13px;">
+            <option value="alle">Alle</option>
+            <option value="Lieferant">Lieferant</option>
+            <option value="Kunde">Kunde</option>
+            <option value="Kunde & Lieferant">Kunde &amp; Lieferant</option>
+          </select>
+        </div>
+        <div id="contactPickList" style="overflow-y:auto;flex:1;border:1px solid #e5e7eb;border-radius:6px;min-height:200px;max-height:380px;"></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" id="contactPickCancel" style="border:1px solid #b9bec7;background:#f6f7f9;border-radius:4px;padding:7px 14px;cursor:pointer;">Abbrechen</button></div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => { contactPickRender = null; overlay.remove(); };
+    const info = text => `<div style="padding:20px;text-align:center;color:#999;font-size:13px;">${escapeHtml(text)}</div>`;
+    const render = () => {
+        const list = overlay.querySelector('#contactPickList');
+        if (contactList === null) {
+            list.innerHTML = info(contactLoadError ? 'Kontakte konnten nicht geladen werden: ' + contactLoadError : 'Kontakte werden geladen…');
+            return;
+        }
+        const f = overlay.querySelector('#contactPickSearch').value.trim().toLowerCase();
+        const t = overlay.querySelector('#contactPickType').value;
+        const rows = contactList.filter(c => {
+            if ((c.status || 'Aktiv') !== 'Aktiv') return false;
+            if (t === 'Lieferant' && !isSupplier(c)) return false;
+            if (t === 'Kunde' && !isCustomer(c)) return false;
+            if (t === 'Kunde & Lieferant' && c.contactType !== t) return false;
+            if (!f) return true;
+            return [c.name, c.city, c.postalCode, c.street, c.contactNumber, c.tags, ...(c.contactPersons || []).map(p => p.name)]
+                .some(v => String(v || '').toLowerCase().includes(f));
+        }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
+        list.innerHTML = rows.length ? rows.map(c => `<div class="contact-pick-item" data-id="${escapeAttr(c.id)}" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;"><div style="font-size:14px;font-weight:500;">${escapeHtml(c.name)}</div><div style="font-size:11px;color:#999;">${escapeHtml([c.street, [c.postalCode, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</div></div>
+            <div style="font-size:12px;color:#666;white-space:nowrap;">${escapeHtml(c.contactType)}</div></div>`).join('')
+            : info('Keine Kontakte gefunden');
+        list.querySelectorAll('.contact-pick-item').forEach(el => el.addEventListener('click', () => {
+            const contact = contactList.find(c => String(c.id) === el.dataset.id);
+            close();
+            if (contact) applyContact(blockPrefix, contact);
+        }));
+    };
+    contactPickRender = render;
+    overlay.querySelector('#contactPickSearch').addEventListener('input', render);
+    overlay.querySelector('#contactPickType').addEventListener('change', render);
+    overlay.querySelector('#contactPickCancel').addEventListener('click', close);
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    // Bei jedem Öffnen neu anfragen, damit Änderungen in den Kontakten ankommen
+    contactLoadError = '';
+    window.parent.postMessage({ type: 'CONTACTS_LOAD' }, '*');
+    setTimeout(() => {
+        if (contactList === null && !contactLoadError) { contactLoadError = 'keine Antwort vom Hub (Tool im Dodek Hub öffnen und anmelden)'; if (contactPickRender) contactPickRender(); }
+    }, 10000);
+    render();
+    setTimeout(() => overlay.querySelector('#contactPickSearch').focus(), 50);
 }
 
 /* ---- Speditionsliste ---- */

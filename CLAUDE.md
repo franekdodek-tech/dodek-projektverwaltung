@@ -11,7 +11,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 - **Hosting:** GitHub Pages (`https://franekdodek-tech.github.io/dodek-projektverwaltung/`)
 - **Backend:** SharePoint REST API (Dodek Microsoft 365 Tenant)
 - **Auth:** MSAL Browser 2.38.3 (`msal-browser.min.js` liegt im Repo, wird lokal eingebunden)
-- **Companion-Tools:** `spedition.html` und `bestellung.html` laufen als iframes im Hub und kommunizieren via `postMessage`-Bridge (Message-Types: `SPED_LOAD/SAVE/DELETE`, `BEST_LOAD/SAVE/DELETE`, `MZ_LOAD/SAVE/DELETE`, `ADDR_LOAD/SAVE/DELETE`)
+- **Companion-Tools:** `spedition.html` und `bestellung.html` laufen als iframes im Hub und kommunizieren via `postMessage`-Bridge (Message-Types: `SPED_LOAD/SAVE/DELETE`, `BEST_LOAD/SAVE/DELETE`, `MZ_LOAD/SAVE/DELETE`, `ADDR_LOAD/SAVE/DELETE`, ab v1.6.99 `CONTACTS_LOAD` nur lesend). Kontakte haben ab v1.6.99 das Feld `openingHours` (Spalte `OpeningHours`); `spedition.html` kopiert gewählte Kontakte in den Auftrag und speichert je Adressblock `kontaktId`
 - **Kein Build-Prozess** — keine npm, kein Bundler, kein Transpiler
 
 ## Dateistruktur
@@ -32,8 +32,8 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.98 |
-| `spedition.html` | v0.6.0 |
+| `Projektuebersicht_APP.html` | v1.6.99 |
+| `spedition.html` | v0.6.1 |
 | `bestellung.html` | v0.6.0 |
 | `mz_bestellblatt.html` | v0.2.0 |
 
