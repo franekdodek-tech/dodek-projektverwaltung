@@ -2721,7 +2721,11 @@
                     </div>
                     <div class="form-group">
                         <label>Standort</label>
-                        <input type="text" id="am_standort">
+                        <input type="text" id="am_standort" oninput="updateAnlageStandortLinks()">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                            <button type="button" class="btn-secondary btn-small" onclick="openStandortPicker()">Adresse aus Kontakten</button>
+                            <span id="am_standortLinks" style="display:flex;gap:6px;"></span>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Ursprungsprojekt</label>
@@ -4477,6 +4481,84 @@ function applyPermissions() {
             nrEl.value = suggestAnlagenNr(document.getElementById('am_ursprungsprojekt').value.trim(), document.getElementById('am_anlagenTyp').value);
         }
 
+        // ----- Standort: Karte/Route (Google Maps) und Übernahme aus den Kontakten -----
+        function standortLinksHtml(standort) {
+            const s = (standort || '').trim();
+            const q = encodeURIComponent(s);
+            const link = (label, url) => `<a ${s ? `href="${url}" target="_blank" rel="noopener"` : 'aria-disabled="true" title="Kein Standort eingetragen"'} style="display:inline-block;background:#6c757d;color:white;padding:6px 12px;border-radius:4px;font-size:13px;font-weight:600;text-decoration:none;${s ? '' : 'opacity:0.4;cursor:not-allowed;'}">${label}</a>`;
+            return link('Karte', `https://www.google.com/maps/search/?api=1&query=${q}`) +
+                   link('Route', `https://www.google.com/maps/dir/?api=1&destination=${q}`);
+        }
+
+        function updateAnlageStandortLinks() {
+            document.getElementById('am_standortLinks').innerHTML = standortLinksHtml(document.getElementById('am_standort').value);
+        }
+
+        // „Straße Nr., PLZ Ort“, Land nur außerhalb Deutschlands (wie im Frachtauftrag)
+        function contactStandortText(c) {
+            const land = (c.country && c.country !== 'Deutschland') ? c.country : '';
+            return [c.street, [c.postalCode, c.city].map(v => (v || '').trim()).filter(Boolean).join(' '), land]
+                .map(v => (v || '').trim()).filter(Boolean).join(', ');
+        }
+
+        // Aufbau wie openContactPicker in spedition.html
+        function openStandortPicker() {
+            const contacts = Object.values(window.contactDatabase || {}).filter(c => (c.status || 'Aktiv') === 'Aktiv')
+                .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
+            if (contacts.length === 0) { showMessage('Keine aktiven Kontakte geladen', 'error'); return; }
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+            overlay.innerHTML = `
+              <div style="background:#fff;border-radius:10px;padding:20px;width:620px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+                <h3 style="margin:0 0 10px;font-size:16px;color:#1a1a2e;">🔍 Adresse aus Kontakten wählen</h3>
+                <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                  <input type="text" id="standortPickSearch" placeholder="Suchen nach Firma, Ort, PLZ, Straße, Nummer…" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:14px;">
+                  <select id="standortPickType" style="width:auto;padding:8px;border:1px solid #ddd;border-radius:6px;font-size:13px;">
+                    <option value="alle">Alle</option>
+                    <option value="Kunde">Kunde</option>
+                    <option value="Lieferant">Lieferant</option>
+                    <option value="Kunde & Lieferant">Kunde &amp; Lieferant</option>
+                  </select>
+                </div>
+                <div id="standortPickList" style="overflow-y:auto;flex:1;border:1px solid #e5e7eb;border-radius:6px;min-height:200px;max-height:380px;"></div>
+                <div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" id="standortPickCancel" class="btn-secondary">Abbrechen</button></div>
+              </div>`;
+            document.body.appendChild(overlay);
+            const render = () => {
+                const f = overlay.querySelector('#standortPickSearch').value.trim().toLowerCase();
+                const t = overlay.querySelector('#standortPickType').value;
+                const rows = contacts.filter(c => {
+                    // „Kunde“ und „Lieferant“ schließen „Kunde & Lieferant“ mit ein
+                    if (t !== 'alle' && c.contactType !== t && c.contactType !== 'Kunde & Lieferant') return false;
+                    return !f || [c.name, c.city, c.postalCode, c.street, c.contactNumber]
+                        .some(v => String(v || '').toLowerCase().includes(f));
+                });
+                const list = overlay.querySelector('#standortPickList');
+                list.innerHTML = rows.length ? rows.map(c => `<div class="standort-pick-item" data-id="${escapeHtml(String(c.id))}" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;gap:10px;">
+                    <div style="min-width:0;"><div style="font-size:14px;font-weight:500;">${escapeHtml(c.name)}</div><div style="font-size:11px;color:#999;">${escapeHtml(contactStandortText(c) || 'keine Adresse hinterlegt')}</div></div>
+                    <div style="font-size:12px;color:#666;white-space:nowrap;">${escapeHtml(c.contactType)}</div></div>`).join('')
+                    : '<div style="padding:20px;text-align:center;color:#999;font-size:13px;">Keine Kontakte gefunden</div>';
+                list.querySelectorAll('.standort-pick-item').forEach(el => el.addEventListener('click', () => {
+                    const c = contacts.find(x => String(x.id) === el.dataset.id);
+                    if (!c) return;
+                    const text = contactStandortText(c);
+                    if (!text) { showMessage('Bei diesem Kontakt ist keine Adresse hinterlegt', 'error'); return; }
+                    const input = document.getElementById('am_standort');
+                    const current = input.value.trim();
+                    if (current && current !== text && !confirm(`Standort überschreiben?\n\nBisher: ${current}\nNeu: ${text}`)) return;
+                    input.value = text;
+                    updateAnlageStandortLinks();
+                    overlay.remove();
+                }));
+            };
+            overlay.querySelector('#standortPickSearch').addEventListener('input', render);
+            overlay.querySelector('#standortPickType').addEventListener('change', render);
+            overlay.querySelector('#standortPickCancel').addEventListener('click', () => overlay.remove());
+            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+            render();
+            setTimeout(() => overlay.querySelector('#standortPickSearch').focus(), 50);
+        }
+
         // Modal für Neuanlage (editId leer) oder Bearbeiten (editId = Id der Anlage)
         function openAnlageModal(originProject, editId) {
             const a = editId ? window.anlagenDatabase[editId] : null;
@@ -4500,6 +4582,7 @@ function applyPermissions() {
             set('am_bezeichnung', a?.bezeichnung);
             set('am_kunde', a?.kunde);
             set('am_standort', a?.standort);
+            updateAnlageStandortLinks();
             set('am_ursprungsprojekt', a ? a.ursprungsprojekt : (originProject || ''));
             set('am_inbetriebnahme', a?.inbetriebnahme);
             set('am_notizen', a?.notizen);
@@ -4626,7 +4709,7 @@ function applyPermissions() {
                     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;">
                         ${field('Anlagentyp', a.anlagenTyp)}
                         ${field('Kunde', a.kunde)}
-                        ${field('Standort', a.standort)}
+                        <div>${field('Standort', a.standort)}<div style="display:flex;gap:6px;margin-top:6px;">${standortLinksHtml(a.standort)}</div></div>
                         ${field('Ursprungsprojekt', a.ursprungsprojekt)}
                         ${field('Inbetriebnahme', fmtAnlageDate(a.inbetriebnahme))}
                     </div>
@@ -6817,6 +6900,8 @@ function applyPermissions() {
         window.showAnlagenList        = showAnlagenList;
         window.openAnlageModal        = openAnlageModal;
         window.openAnlageEdit         = openAnlageEdit;
+        window.openStandortPicker     = openStandortPicker;
+        window.updateAnlageStandortLinks = updateAnlageStandortLinks;
         window.removeAnlageLink       = removeAnlageLink;
         window.deleteAnlage           = deleteAnlage;
         window.updateAnlagenNrSuggestion = updateAnlagenNrSuggestion;
@@ -7306,7 +7391,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.100';
+        const APP_VERSION = 'v1.6.101';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
