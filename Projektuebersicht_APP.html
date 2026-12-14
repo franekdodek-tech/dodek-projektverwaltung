@@ -6470,7 +6470,7 @@ function applyPermissions() {
             } else showAnlagenList();
         }
 
-        // Löschen: erst alle Zeilen, dann der Kopfeintrag. Schlägt eine Zeile fehl, bleibt der Kopfeintrag stehen.
+        // Löschen in den SharePoint-Papierkorb (recycle): erst alle Zeilen, dann der Kopfeintrag. Schlägt eine Zeile fehl, bleibt der Kopfeintrag stehen.
         async function slDelete(id) {
             if (!canEditUvv() || window._slDeleting) return;
             const open = window._sl && window._sl.n && window._sl.n.id === id ? window._sl.n : null;
@@ -6478,17 +6478,17 @@ function applyPermissions() {
             if (!n) return;
             const a = window.anlagenDatabase[n.anlageId];
             const kennung = n.titel || `SLN-${a ? a.anlagenNr : n.anlageId}-${slDate(n.datum).replace(/-/g, '')}`;
-            if (!confirm(`Stundenlohn-Nachweis vom ${slFmt(n.datum)} (${kennung}) wirklich löschen?\n\nAlle Zeilen und Unterschriften werden mit gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.`)) return;
+            if (!confirm(`Stundenlohn-Nachweis vom ${slFmt(n.datum)} (${kennung}) wirklich löschen?\n\nAlle Zeilen und Unterschriften werden mit gelöscht. Nachweis und Zeilen landen im SharePoint-Papierkorb.`)) return;
             window._slDeleting = true;
             let zeilenGeloescht = false;
             try {
                 let zeilen;
                 do {
                     zeilen = (await spFetch(`${uvvListUrl(SP_CONFIG.stundenZeilenListId)}?$filter=NachweisId eq ${Number(id)}&$select=Id&$top=200`)).value || [];
-                    for (const z of zeilen) await spFetch(uvvListUrl(SP_CONFIG.stundenZeilenListId, z.Id), { method: 'DELETE', headers: { 'IF-MATCH': '*' } });
+                    for (const z of zeilen) await spFetch(`${uvvListUrl(SP_CONFIG.stundenZeilenListId, z.Id)}/recycle()`, { method: 'POST' });
                 } while (zeilen.length === 200);
                 zeilenGeloescht = true;
-                await spFetch(uvvListUrl(SP_CONFIG.stundennachweiseListId, id), { method: 'DELETE', headers: { 'IF-MATCH': '*' } });
+                await spFetch(`${uvvListUrl(SP_CONFIG.stundennachweiseListId, id)}/recycle()`, { method: 'POST' });
                 removeRecentItem('stunden', id);
                 const cache = window.slNachweise[n.anlageId];
                 if (cache) cache.items = cache.items.filter(x => x.id !== id);
@@ -6499,7 +6499,7 @@ function applyPermissions() {
             } catch (e) {
                 console.error('Stundenlohn-Nachweis löschen fehlgeschlagen:', e);
                 showMessage((zeilenGeloescht
-                    ? 'Die Zeilen wurden gelöscht, der Nachweis selbst nicht. Bitte erneut löschen: '
+                    ? 'Die Zeilen liegen im Papierkorb, der Nachweis selbst wurde nicht gelöscht. Bitte erneut löschen: '
                     : 'Nachweis nicht gelöscht (einzelne Zeilen können bereits entfernt sein). Bitte erneut löschen: ') + e.message, 'error');
             } finally {
                 window._slDeleting = false;
@@ -6523,10 +6523,6 @@ function applyPermissions() {
 
         function slPickAuftraggeber() {
             openStandortPicker(c => slFillFields([['sl_auftraggeber', (c.name || '').trim()], ['sl_adresse', slContactLines(c).join('\n')]]));
-        }
-
-        function slPickBaustelle() {
-            openStandortPicker(c => slFillFields([['sl_baustelle', [(c.name || '').trim(), ...slContactLines(c)].filter(Boolean).join(', ')]]));
         }
 
         // ----- Detailansicht -----
@@ -6632,7 +6628,7 @@ function applyPermissions() {
             };
             window._sl = { a, n: n || null, d };
             const v = x => escapeHtml(x == null ? '' : String(x));
-            const fld = (label, id, val, type) => `<div><label style="display:block;font-size:12px;color:#666;margin-bottom:3px;">${label}</label><input id="${id}" type="${type || 'text'}" value="${v(val)}" style="width:100%;box-sizing:border-box;min-height:40px;"></div>`;
+            const fld = (label, id, val, type, ph) => `<div><label style="display:block;font-size:12px;color:#666;margin-bottom:3px;">${label}</label><input id="${id}" type="${type || 'text'}" value="${v(val)}"${ph ? ` placeholder="${v(ph)}"` : ''} style="width:100%;box-sizing:border-box;min-height:40px;"></div>`;
             const box = 'background:white;padding:20px;border-radius:4px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:20px;';
             const cv = (key, label) => `<div class="pf-sig" style="flex:1 1 45%;min-width:260px;"><label>${label}</label><canvas id="signatureCanvas${key}" width="600" height="150" style="height:150px;aspect-ratio:auto;"></canvas>
                 <button type="button" class="btn-secondary" style="min-height:44px;margin-top:6px;" onclick="slClearSig('${key}')">🗑 Löschen</button></div>`;
@@ -6650,7 +6646,7 @@ function applyPermissions() {
                         <label style="margin-right:16px;"><input type="radio" name="sl_typ" value="Regiearbeit" ${d.typ !== 'Bautagebuch' ? 'checked' : ''}> Regiearbeit</label>
                         <label><input type="radio" name="sl_typ" value="Bautagebuch" ${d.typ === 'Bautagebuch' ? 'checked' : ''}> Bautagebuch</label></div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">
-                        ${fld('Auftraggeber', 'sl_auftraggeber', d.auftraggeber)}<div>${fld('Baustelle', 'sl_baustelle', d.baustelle)}<button type="button" class="btn-secondary btn-small" style="margin-top:6px;" onclick="slPickBaustelle()">Aus Kontakten wählen</button></div>
+                        ${fld('Auftraggeber', 'sl_auftraggeber', d.auftraggeber)}${fld('Baustelle', 'sl_baustelle', d.baustelle, 'text', 'Werk / Halle (leer lassen bei nur einem Standort)')}
                         ${fld('Dodek Kom.Nr.', 'sl_projektnr', d.projektNr)}${fld('Externe Belegnr.', 'sl_belegnr', d.belegnr)}${fld('Datum', 'sl_datum', d.datum, 'date')}
                     </div>
                     <div style="margin-top:12px;"><label style="display:block;font-size:12px;color:#666;margin-bottom:3px;">Adresse Auftraggeber (Straße, PLZ Ort)</label>
@@ -6969,7 +6965,6 @@ function applyPermissions() {
         window.slSave = slSave;
         window.slDelete = slDelete;
         window.slPickAuftraggeber = slPickAuftraggeber;
-        window.slPickBaustelle = slPickBaustelle;
         window.slExportPdf = slExportPdf;
 
         window.loadAnlagenFromSharePoint = loadAnlagenFromSharePoint;
@@ -7467,7 +7462,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.102';
+        const APP_VERSION = 'v1.6.103';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
