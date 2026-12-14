@@ -444,6 +444,16 @@
         .pf-einheit { align-self: center; color: #555; font-weight: 600; min-width: 40px; }
         .pf-vj { margin-top: 6px; font-size: 12px; color: #888; }
         .pf-vj-badge { background: #f0f0f0; border-radius: 3px; padding: 2px 8px; }
+        /* Stundennachweis, Personaleinsatz (Formular + Detail): Datum schmal, der Rest geht an Leistung.
+           Name und Besonderheiten bilden die bisherigen Breiten nach (100cqw = Breite des Containers). */
+        .sl-pers-wrap { container-type: inline-size; }
+        .sl-pers-wrap table { min-width: 640px; }
+        .sl-pers-wrap th:nth-child(1) { width: min(calc(0.39 * max(100cqw, 640px) - 150px), calc(0.235 * max(100cqw, 640px))); }
+        .sl-pers-wrap th:nth-child(2) { width: 120px; }
+        .sl-pers-wrap th:nth-child(4) { width: 80px; }
+        .sl-pers-wrap th:nth-child(5) { width: max(140px, calc(0.24 * max(100cqw, 640px) - 13px)); }
+        .sl-pers-wrap td:nth-child(2) { padding-left: 6px; padding-right: 6px; }
+        .sl-pers-wrap .sl-p-datum { width: 108px !important; padding-left: 4px; padding-right: 4px; }
         .pf-sigs { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
         .pf-sig { flex: 1 1 320px; }
         .pf-sig label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
@@ -6573,7 +6583,7 @@ function applyPermissions() {
                 </div>
                 <div style="${box}">
                     <h3 style="margin:0 0 10px;color:#366092;">Personaleinsatz</h3>
-                    ${zeilen ? `<div class="contact-table-wrapper"><table class="contact-table"><thead><tr><th>Name</th><th>Datum</th><th>Leistung</th><th>Std</th><th>Besonderheiten</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : '<div style="color:#888;">Keine Einträge.</div>'}
+                    ${zeilen ? `<div class="contact-table-wrapper sl-pers-wrap"><table class="contact-table"><thead><tr><th>Name</th><th>Datum</th><th>Leistung</th><th>Std</th><th>Besonderheiten</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : '<div style="color:#888;">Keine Einträge.</div>'}
                     <div style="margin-top:8px;font-weight:600;">Summe: ${slFmtNum(n.summe)} h${n.summeFz ? ` (davon Fahrzeit ${slFmtNum(n.summeFz)} h)` : ''}</div>
                     <h3 style="margin:18px 0 10px;color:#366092;">Materialverbrauch</h3>
                     ${mat ? `<div class="contact-table-wrapper"><table class="contact-table"><thead><tr><th>Menge</th><th>Artikel</th><th>Lieferschein-Nr.</th></tr></thead><tbody>${mat}</tbody></table></div>` : '<div style="color:#888;">Keine Einträge.</div>'}
@@ -6657,7 +6667,7 @@ function applyPermissions() {
                 </div>
                 <div style="${box}">
                     <h3 style="margin:0 0 10px;color:#366092;">Personaleinsatz</h3>
-                    <div class="contact-table-wrapper" style="overflow-x:auto;"><table class="contact-table" style="min-width:640px;"><thead><tr><th>Name</th><th>Datum</th><th>Leistung</th><th>Std</th><th>Besonderheiten</th><th></th></tr></thead>
+                    <div class="contact-table-wrapper sl-pers-wrap" style="overflow-x:auto;"><table class="contact-table" style="min-width:640px;"><thead><tr><th>Name</th><th>Datum</th><th>Leistung</th><th>Std</th><th>Besonderheiten</th><th></th></tr></thead>
                         <tbody id="sl_pers">${zeilen.map(slPersRow).join('')}</tbody></table></div>
                     <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                         <button type="button" class="btn-secondary" onclick="slAddPers()">＋ Zeile hinzufügen</button><div id="sl_sum" style="font-weight:600;"></div></div>
@@ -7462,7 +7472,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.104';
+        const APP_VERSION = 'v1.6.105';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
