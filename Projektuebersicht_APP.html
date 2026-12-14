@@ -6623,7 +6623,7 @@ function applyPermissions() {
             const links = a.verknuepfteProjekte || [];
             const pn0 = a.ursprungsprojekt || (links[0] && links[0].projektnr) || '';
             const d = n || {
-                typ: 'Regiearbeit', auftraggeber: a.kunde || '', adresse: '', baustelle: a.standort || '', projektNr: pn0, belegnr: '', datum: slToday(),
+                typ: 'Regiearbeit', auftraggeber: a.kunde || '', adresse: '', baustelle: '', projektNr: pn0, belegnr: '', datum: slToday(),
                 beschreibung: '', zeilen: [], material: [], aufgestelltVon: user, aufgestelltAm: slToday(), geprueftVon: '', geprueftAm: '', ort: '', sigDodek: '', sigAg: ''
             };
             window._sl = { a, n: n || null, d };
@@ -7462,7 +7462,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.103';
+        const APP_VERSION = 'v1.6.104';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
