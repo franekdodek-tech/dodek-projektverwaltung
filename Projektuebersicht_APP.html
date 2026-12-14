@@ -3743,6 +3743,15 @@ function applyPermissions() {
             } catch (e) {}
         }
 
+        // Eintrag aus "Zuletzt geöffnet" entfernen (nach dem Löschen des Objekts)
+        function removeRecentItem(type, id) {
+            try {
+                const key = 'dodek_recent_items';
+                const items = JSON.parse(localStorage.getItem(key) || '[]');
+                localStorage.setItem(key, JSON.stringify(items.filter(i => !(i.type === type && i.id === String(id)))));
+            } catch (e) {}
+        }
+
         // localStorage-Zustand beim Laden sofort anwenden (body-Klasse, kein DOM nötig)
         (function() {
             const pinned = localStorage.getItem('sidebarPinned') !== 'false';
@@ -4501,8 +4510,9 @@ function applyPermissions() {
                 .map(v => (v || '').trim()).filter(Boolean).join(', ');
         }
 
-        // Aufbau wie openContactPicker in spedition.html
-        function openStandortPicker() {
+        // Aufbau wie openContactPicker in spedition.html. Ohne onPick wird der Anlagen-Standort gefüllt,
+        // sonst übernimmt onPick(contact) das Eintragen (false = Auswahl offen lassen).
+        function openStandortPicker(onPick) {
             const contacts = Object.values(window.contactDatabase || {}).filter(c => (c.status || 'Aktiv') === 'Aktiv')
                 .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
             if (contacts.length === 0) { showMessage('Keine aktiven Kontakte geladen', 'error'); return; }
@@ -4543,6 +4553,7 @@ function applyPermissions() {
                     if (!c) return;
                     const text = contactStandortText(c);
                     if (!text) { showMessage('Bei diesem Kontakt ist keine Adresse hinterlegt', 'error'); return; }
+                    if (onPick) { if (onPick(c) !== false) overlay.remove(); return; }
                     const input = document.getElementById('am_standort');
                     const current = input.value.trim();
                     if (current && current !== text && !confirm(`Standort überschreiben?\n\nBisher: ${current}\nNeu: ${text}`)) return;
@@ -6395,7 +6406,7 @@ function applyPermissions() {
             let material = [];
             try { const m = i.Materialverbrauch ? JSON.parse(i.Materialverbrauch) : []; if (Array.isArray(m)) material = m; } catch (e) { material = []; }
             return {
-                id: i.Id, anlageId: i.AnlageId, projektId: i.ProjektId, projektNr: i.ProjektNr || '', typ: i.NachweisTyp || 'Regiearbeit',
+                id: i.Id, titel: i.Title || '', anlageId: i.AnlageId, projektId: i.ProjektId, projektNr: i.ProjektNr || '', typ: i.NachweisTyp || 'Regiearbeit',
                 auftraggeber: i.Auftraggeber || '', adresse: i.AuftraggeberAdresse || '', baustelle: i.Baustelle || '', belegnr: i.BelegnrExtern || '',
                 datum: slDate(i.Datum), beschreibung: i.ArbeitsBeschreibung || '', summe: slNum(i.SummeStunden), summeFz: slNum(i.SummeStundenFz),
                 material, aufgestelltVon: i.AufgestelltVon || '', aufgestelltAm: slDate(i.AufgestelltAm), geprueftVon: i.GeprueftVon || '',
@@ -6410,7 +6421,7 @@ function applyPermissions() {
 
         async function slLoadList(anlageId) {
             try {
-                const url = `${uvvListUrl(SP_CONFIG.stundennachweiseListId)}?$filter=AnlageId eq ${Number(anlageId)}&$orderby=Datum desc&$top=50&$select=Id,AnlageId,ProjektNr,NachweisTyp,Datum,SummeStunden,Status`;
+                const url = `${uvvListUrl(SP_CONFIG.stundennachweiseListId)}?$filter=AnlageId eq ${Number(anlageId)}&$orderby=Datum desc&$top=50&$select=Id,Title,AnlageId,ProjektNr,NachweisTyp,Datum,SummeStunden,Status`;
                 const data = await spFetch(url);
                 window.slNachweise[anlageId] = { items: (data.value || []).map(slNachweisFromItem) };
             } catch (e) {
@@ -6432,7 +6443,8 @@ function applyPermissions() {
             else if (!cache.items.length) body = '<div style="color:#888;">Noch keine Stundenlohn-Nachweise.</div>';
             else body = `<div class="contact-table-wrapper"><table class="contact-table"><thead><tr><th>Datum</th><th>Typ</th><th>Stunden gesamt</th><th>Status</th><th></th></tr></thead><tbody>${
                 cache.items.map(n => `<tr onclick="openStundennachweis(${n.id})" style="cursor:pointer;"><td>${slFmt(n.datum)}</td><td>${escapeHtml(n.typ)}</td><td>${slFmtNum(n.summe)} h</td><td>${slStatusBadge(n.status)}</td>
-                    <td style="width:90px;"><button onclick="event.stopPropagation(); openStundennachweis(${n.id})" class="btn-secondary btn-small">Öffnen</button></td></tr>`).join('')}</tbody></table></div>`;
+                    <td style="width:140px;white-space:nowrap;"><button onclick="event.stopPropagation(); openStundennachweis(${n.id})" class="btn-secondary btn-small">Öffnen</button>
+                        <button onclick="event.stopPropagation(); slDelete(${n.id})" class="btn-danger btn-small" title="${canEdit ? 'Nachweis löschen' : 'Keine Berechtigung'}" ${canEdit ? '' : 'disabled style="opacity:0.4;cursor:not-allowed;"'}>🗑️</button></td></tr>`).join('')}</tbody></table></div>`;
             return `<div style="background:white;padding:20px;border-radius:4px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-top:20px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
                         <h3 style="margin:0;color:#366092;">Stundenlohn-Nachweise</h3>
@@ -6456,6 +6468,65 @@ function applyPermissions() {
                 renderAnlageDetail();
                 window.scrollTo({ top: 0, behavior: 'instant' });
             } else showAnlagenList();
+        }
+
+        // Löschen: erst alle Zeilen, dann der Kopfeintrag. Schlägt eine Zeile fehl, bleibt der Kopfeintrag stehen.
+        async function slDelete(id) {
+            if (!canEditUvv() || window._slDeleting) return;
+            const open = window._sl && window._sl.n && window._sl.n.id === id ? window._sl.n : null;
+            const n = open || Object.values(window.slNachweise).flatMap(c => c.items).find(x => x.id === id);
+            if (!n) return;
+            const a = window.anlagenDatabase[n.anlageId];
+            const kennung = n.titel || `SLN-${a ? a.anlagenNr : n.anlageId}-${slDate(n.datum).replace(/-/g, '')}`;
+            if (!confirm(`Stundenlohn-Nachweis vom ${slFmt(n.datum)} (${kennung}) wirklich löschen?\n\nAlle Zeilen und Unterschriften werden mit gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.`)) return;
+            window._slDeleting = true;
+            let zeilenGeloescht = false;
+            try {
+                let zeilen;
+                do {
+                    zeilen = (await spFetch(`${uvvListUrl(SP_CONFIG.stundenZeilenListId)}?$filter=NachweisId eq ${Number(id)}&$select=Id&$top=200`)).value || [];
+                    for (const z of zeilen) await spFetch(uvvListUrl(SP_CONFIG.stundenZeilenListId, z.Id), { method: 'DELETE', headers: { 'IF-MATCH': '*' } });
+                } while (zeilen.length === 200);
+                zeilenGeloescht = true;
+                await spFetch(uvvListUrl(SP_CONFIG.stundennachweiseListId, id), { method: 'DELETE', headers: { 'IF-MATCH': '*' } });
+                removeRecentItem('stunden', id);
+                const cache = window.slNachweise[n.anlageId];
+                if (cache) cache.items = cache.items.filter(x => x.id !== id);
+                const wasOpen = window._sl && window._sl.n && window._sl.n.id === id;
+                await slLoadList(n.anlageId); // Liste neu laden
+                if (wasOpen) slBackToAnlage();
+                showMessage('Stundenlohn-Nachweis gelöscht', 'success');
+            } catch (e) {
+                console.error('Stundenlohn-Nachweis löschen fehlgeschlagen:', e);
+                showMessage((zeilenGeloescht
+                    ? 'Die Zeilen wurden gelöscht, der Nachweis selbst nicht. Bitte erneut löschen: '
+                    : 'Nachweis nicht gelöscht (einzelne Zeilen können bereits entfernt sein). Bitte erneut löschen: ') + e.message, 'error');
+            } finally {
+                window._slDeleting = false;
+            }
+        }
+
+        // ----- Adresse aus Kontakten -----
+        // Zeilen "Straße Nr." und "PLZ Ort[, Land]" (Land nur außerhalb Deutschlands, siehe contactStandortText)
+        function slContactLines(c) {
+            return [(c.street || '').trim(), contactStandortText({ postalCode: c.postalCode, city: c.city, country: c.country })].filter(Boolean);
+        }
+
+        // Werte in die Formularfelder schreiben; vor dem Überschreiben abweichender Inhalte nachfragen
+        function slFillFields(values) {
+            const fields = values.map(([id, value]) => ({ el: document.getElementById(id), value }));
+            const belegt = fields.filter(f => f.el.value.trim() && f.el.value.trim() !== f.value);
+            if (belegt.length && !confirm(`Vorhandene Angaben überschreiben?\n\nBisher:\n${belegt.map(f => f.el.value.trim()).join('\n')}\n\nNeu:\n${belegt.map(f => f.value).join('\n')}`)) return false;
+            fields.forEach(f => { f.el.value = f.value; });
+            return true;
+        }
+
+        function slPickAuftraggeber() {
+            openStandortPicker(c => slFillFields([['sl_auftraggeber', (c.name || '').trim()], ['sl_adresse', slContactLines(c).join('\n')]]));
+        }
+
+        function slPickBaustelle() {
+            openStandortPicker(c => slFillFields([['sl_baustelle', [(c.name || '').trim(), ...slContactLines(c)].filter(Boolean).join(', ')]]));
         }
 
         // ----- Detailansicht -----
@@ -6494,6 +6565,7 @@ function applyPermissions() {
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             <button onclick="slOpenForm(window._sl.n)" class="btn-secondary" ${canEdit ? '' : 'disabled title="Keine Berechtigung" style="opacity:0.4;cursor:not-allowed;"'}>✏️ Bearbeiten</button>
                             <button onclick="slExportPdf(this)" class="btn-secondary">📄 PDF erstellen</button>
+                            <button onclick="slDelete(window._sl.n.id)" class="btn-danger" ${canEdit ? '' : 'disabled title="Keine Berechtigung" style="opacity:0.4;cursor:not-allowed;"'}>🗑️ Löschen</button>
                             <button onclick="slBackToAnlage()" class="btn-secondary">⬅️ Zurück</button>
                         </div>
                     </div>
@@ -6578,11 +6650,12 @@ function applyPermissions() {
                         <label style="margin-right:16px;"><input type="radio" name="sl_typ" value="Regiearbeit" ${d.typ !== 'Bautagebuch' ? 'checked' : ''}> Regiearbeit</label>
                         <label><input type="radio" name="sl_typ" value="Bautagebuch" ${d.typ === 'Bautagebuch' ? 'checked' : ''}> Bautagebuch</label></div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">
-                        ${fld('Auftraggeber', 'sl_auftraggeber', d.auftraggeber)}${fld('Baustelle', 'sl_baustelle', d.baustelle)}
+                        ${fld('Auftraggeber', 'sl_auftraggeber', d.auftraggeber)}<div>${fld('Baustelle', 'sl_baustelle', d.baustelle)}<button type="button" class="btn-secondary btn-small" style="margin-top:6px;" onclick="slPickBaustelle()">Aus Kontakten wählen</button></div>
                         ${fld('Dodek Kom.Nr.', 'sl_projektnr', d.projektNr)}${fld('Externe Belegnr.', 'sl_belegnr', d.belegnr)}${fld('Datum', 'sl_datum', d.datum, 'date')}
                     </div>
                     <div style="margin-top:12px;"><label style="display:block;font-size:12px;color:#666;margin-bottom:3px;">Adresse Auftraggeber (Straße, PLZ Ort)</label>
-                        <textarea id="sl_adresse" rows="2" style="width:100%;box-sizing:border-box;">${v(d.adresse)}</textarea></div>
+                        <textarea id="sl_adresse" rows="2" style="width:100%;box-sizing:border-box;">${v(d.adresse)}</textarea>
+                        <button type="button" class="btn-secondary btn-small" style="margin-top:6px;" onclick="slPickAuftraggeber()">Aus Kontakten wählen</button></div>
                     <div style="margin-top:12px;"><label style="display:block;font-size:12px;color:#666;margin-bottom:3px;">Beschreibung der geleisteten Arbeit</label>
                         <textarea id="sl_beschr" rows="4" style="width:100%;box-sizing:border-box;">${v(d.beschreibung)}</textarea></div>
                 </div>
@@ -6894,6 +6967,9 @@ function applyPermissions() {
         window.slRecalc = slRecalc;
         window.slClearSig = slClearSig;
         window.slSave = slSave;
+        window.slDelete = slDelete;
+        window.slPickAuftraggeber = slPickAuftraggeber;
+        window.slPickBaustelle = slPickBaustelle;
         window.slExportPdf = slExportPdf;
 
         window.loadAnlagenFromSharePoint = loadAnlagenFromSharePoint;
@@ -7391,7 +7467,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.101';
+        const APP_VERSION = 'v1.6.102';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
