@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.106 |
+| `Projektuebersicht_APP.html` | v1.6.107 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.0 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -157,6 +157,7 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 - **Alternativpositionen (ab v1.6.61):** Feld `included` an Positionen (nur `item`); fehlt es oder ist es nicht `false`, gilt die Position als einbezogen (`isQuoteIncluded(p)`). `included: false` schließt die Position aus EK/VK/DB, Abschnitts-Zwischensummen, Vergleichsleiste/-modal und Druck-Summen aus; sie bleibt sichtbar, editierbar (gelber Zeilenhintergrund) und im Druck mit „Alt."-Label und Gelbton. Checkbox ganz links (`toggleQuotePositionIncluded()`), Zustand je Variante. `convertQuoteToProject()` wurde nicht angepasst (übernimmt weiterhin alle Positionen, auch nicht einbezogene — offen). Pfeil-Buttons ↑/↓ je Position und Titel (`moveQuotePosition()`); an Listenanfang/-ende entfällt der jeweilige Pfeil.
 - Anzeige je Variante: EK, Rabatt, VK Wiederverkauf und VK Endkunde mit DB € und DB %, bei Titeln zusätzlich VK-Zwischensummen je Abschnitt (Zuordnung über den Titeltext). Differenz zur vorherigen Variante absolut und prozentual; Farbe aus Kundensicht: VK höher = rot, VK niedriger = grün, Rabatt höher = grün; EK und DB bewusst neutral grau.
 - **Artikelnummer an der Position (ab v1.6.106):** optionaler Key `articleId` (String) an Positionen; gesetzt beim Hinzufügen aus dem Stamm (`addQuotePosition()` über `selectedId`, Dropdown und Suchdialog), im Editor über der Beschreibung von Hand änderbar (`updateQuotePosition(i, 'articleId', v)`, getrimmt), im Druck klein und grau über der Beschreibung. Titelzeilen haben kein Feld; Vergleichsmodal, „In Projekt umwandeln“ und „Als Artikel speichern“ ignorieren den Key; keine Nachpflege bestehender Positionen.
+- **Kalkulation kopieren (ab v1.6.107):** „⧉ Kopieren“ in der Liste und im Editor (`openQuoteCopyDialog(id)`, ohne `id` = geöffnete Kalkulation mit ungespeicherten Änderungen; gearbeitet wird auf einer tiefen Kopie, das Original bleibt unverändert). Dialog mit Bezeichnung (`… (Kopie)`) und Kunde; Kopie 1:1 inkl. aller Varianten, `articleId` und `_vkHandSource`, neu: `id`, Bezeichnung, Kunde, Datum (heute) und Positions-IDs (`qpos_/qtitle_<Zeit>_<n>`). `createQuoteCopy()` legt per `saveQuoteToSharePoint()` (POST) einen neuen Eintrag an und trägt die Kopie erst nach Erfolg in `quoteDatabase` ein, danach öffnet sie per `openExistingQuote()`. Keine Rollenprüfung (die Kalkulation ist für Reader insgesamt nicht gesperrt).
 
 
 ### Anlagen — `anlagenView` (ab v1.6.63)

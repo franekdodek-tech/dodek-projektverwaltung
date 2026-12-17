@@ -2257,6 +2257,7 @@
                         <button onclick="saveQuote()" class="btn-success">💾 Speichern</button>
                         <button onclick="printQuote()" class="btn-secondary">🖨️ Drucken</button>
                         <button onclick="convertQuoteToProject()" class="btn-secondary">🔄 In Projekt umwandeln</button>
+                        <button onclick="openQuoteCopyDialog()" class="btn-secondary">⧉ Kopieren</button>
                         <button onclick="showQuoteList()" class="btn-secondary">⬅️ Zurück zur Liste</button>
                         <button onclick="deleteCurrentQuote()" class="btn-danger">🗑️ Löschen</button>
                     </div>
@@ -7472,7 +7473,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.106';
+        const APP_VERSION = 'v1.6.107';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12120,6 +12121,7 @@ function applyPermissions() {
                     <td class="number-cell" style="color:#28a745;">${formatCurrency(vkE)}</td>
                     <td class="action-cell" onclick="event.stopPropagation()">
                         <button onclick="openExistingQuote('${q.id}')" class="btn-small btn-secondary">✏️</button>
+                        <button onclick="openQuoteCopyDialog('${q.id}')" class="btn-small btn-secondary" title="Kalkulation kopieren">⧉ Kopieren</button>
                         <button onclick="deleteQuoteById('${q.id}')" class="btn-danger btn-small">🗑️</button>
                     </td>
                 </tr>`;
@@ -12668,6 +12670,83 @@ function applyPermissions() {
             window.showMessage('Position kopiert', 'success');
         }
         window.copyQuotePosition = copyQuotePosition;
+
+        // ----- Gesamte Kalkulation kopieren (1:1, neuer SharePoint-Eintrag) -----
+        // id = Kalkulation aus der Liste; ohne id = die im Editor geöffnete (mit ungespeicherten Änderungen).
+        // Es wird nur auf einer tiefen Kopie gearbeitet: currentQuote und quoteDatabase des Originals bleiben unverändert.
+        function quoteCopySource(id) {
+            if (id) {
+                const q = window.quoteDatabase[id];
+                return q ? JSON.parse(JSON.stringify(q)) : null;
+            }
+            const cur = window.currentQuote;
+            if (!cur) return null;
+            const snap = JSON.parse(JSON.stringify(cur));
+            snap.title = document.getElementById('quoteTitle').value.trim();
+            snap.customer = document.getElementById('quoteCustomer').value.trim();
+            syncQuoteEditorToVariant(snap);        // Editorstand (Positionen, Faktoren, Rabatt) in die aktive Variante der Kopie
+            return buildQuoteForStorage(snap);
+        }
+
+        async function createQuoteCopy(src, title, customer) {
+            const copy = JSON.parse(JSON.stringify(src));
+            delete copy._spId;                     // sonst würde das Original überschrieben statt ein neuer Eintrag angelegt
+            const stamp = Date.now();
+            let n = 0;
+            copy.id = `quote_${stamp}`;
+            copy.title = title;
+            copy.customer = customer;
+            copy.date = new Date().toISOString().split('T')[0];
+            (copy.variants || []).forEach(v => (v.positions || []).forEach(p => {
+                delete p._bomCollapsed;
+                p.id = `${isQuoteTitle(p) ? 'qtitle' : 'qpos'}_${stamp}_${++n}`;
+            }));
+            await saveQuoteToSharePoint(copy);     // POST; trägt die Kopie erst nach Erfolg in quoteDatabase ein
+            return copy;
+        }
+
+        function openQuoteCopyDialog(id) {
+            const src = quoteCopySource(id);
+            if (!src) return;
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+            overlay.innerHTML = `
+              <div style="background:#fff;border-radius:10px;padding:20px;width:460px;max-width:95vw;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+                <h3 style="margin:0 0 12px;font-size:16px;color:#1a1a2e;">⧉ Kalkulation kopieren</h3>
+                <div class="form-group"><label>Bezeichnung *</label><input type="text" id="quoteCopyTitle" style="width:100%;"></div>
+                <div class="form-group"><label>Kunde</label><input type="text" id="quoteCopyCustomer" style="width:100%;"></div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+                  <button type="button" id="quoteCopyCancel" class="btn-secondary">Abbrechen</button>
+                  <button type="button" id="quoteCopyOk" class="btn-success">Kopie anlegen</button>
+                </div>
+              </div>`;
+            document.body.appendChild(overlay);
+            const titleEl = overlay.querySelector('#quoteCopyTitle'), custEl = overlay.querySelector('#quoteCopyCustomer'), ok = overlay.querySelector('#quoteCopyOk');
+            titleEl.value = (src.title ? src.title + ' ' : '') + '(Kopie)';
+            custEl.value = src.customer || '';
+            ok.addEventListener('click', async () => {
+                const title = titleEl.value.trim();
+                if (!title) { showMessage('Bezeichnung erforderlich', 'error'); return; }
+                ok.disabled = true;
+                let copy;
+                try {
+                    copy = await createQuoteCopy(src, title, custEl.value.trim());
+                } catch (e) {
+                    ok.disabled = false;
+                    showMessage('Fehler beim Kopieren: ' + e.message, 'error');
+                    return;
+                }
+                overlay.remove();
+                renderQuoteList();
+                openExistingQuote(copy.id);
+                showMessage('Kalkulation kopiert', 'success');
+            });
+            overlay.addEventListener('keydown', e => { if (e.key === 'Enter') ok.click(); else if (e.key === 'Escape') overlay.remove(); });
+            overlay.querySelector('#quoteCopyCancel').addEventListener('click', () => overlay.remove());
+            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+            setTimeout(() => { titleEl.focus(); titleEl.select(); }, 50);
+        }
+        window.openQuoteCopyDialog = openQuoteCopyDialog;
 
         function saveQuotePositionAsArticle(index) {
             const pos = window.currentQuote.positions[index];
