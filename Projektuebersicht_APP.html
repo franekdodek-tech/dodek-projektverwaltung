@@ -7472,7 +7472,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.105';
+        const APP_VERSION = 'v1.6.106';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -11729,6 +11729,7 @@ function applyPermissions() {
             // totalEK berechnen
             const newPos = window.currentQuote.positions[window.currentQuote.positions.length - 1];
             newPos.supplier = supplier;
+            if (selectedArticleId && articleDatabase[selectedArticleId]) newPos.articleId = String(selectedArticleId); // Artikelnummer aus dem Stamm (Dropdown und Suchdialog laufen beide über selectedId)
             recalcQuotePosition(newPos);
 
             document.getElementById('newQuoteDescription').value = '';
@@ -11762,6 +11763,8 @@ function applyPermissions() {
             if (!pos) return;
             if (field === 'description' || field === 'trade') {
                 pos[field] = value;
+            } else if (field === 'articleId') {
+                pos.articleId = String(value == null ? '' : value).trim();
             } else {
                 pos[field] = parseFloat(value) || 0;
             }
@@ -11934,6 +11937,10 @@ function applyPermissions() {
                                title="In Kalkulation einbeziehen (nicht angehakt = Alternativposition)">
                     </td>
                     <td class="editable-cell">
+                        <div style="font-size:10px;color:#999;margin-bottom:2px;">Artikelnr.</div>
+                        <input type="text" value="${escapeHtml(pos.articleId || '')}"
+                               onchange="updateQuotePosition(${index}, 'articleId', this.value)"
+                               style="width:100%;min-width:200px;font-size:12px;padding:3px 6px;margin-bottom:6px;">
                         <div style="font-size:10px;color:#999;margin-bottom:2px;">Beschreibung</div>
                         <textarea class="auto-grow" oninput="autoGrow(this)" onfocus="autoGrow(this)"
                                onchange="updateQuotePosition(${index}, 'description', this.value)"
@@ -12385,7 +12392,7 @@ function applyPermissions() {
                                 </tr>` : '';
                                 return `
                                 <tr class="pos-header${altClass}">
-                                    <td>${altClass ? '<span class="alt-label">Alt.</span>' : ''}${pos.description || '—'}</td>
+                                    <td>${pos.articleId ? `<div style="font-size:8px;color:#888;font-weight:normal;">${escP(pos.articleId)}</div>` : ''}${altClass ? '<span class="alt-label">Alt.</span>' : ''}${pos.description || '—'}</td>
                                     <td class="number">${qty}</td>
                                     <td class="number">${hasBOM ? '<em style="color:#888;font-size:9px;">→ BOM</em>' : fmt(ekUnit)}</td>
                                     <td class="number">${fmt(pos.totalEK)}</td>

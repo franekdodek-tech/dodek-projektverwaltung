@@ -10,7 +10,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.105 |
+| `Projektuebersicht_APP.html` | v1.6.106 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.0 |
 | `mz_bestellblatt.html` | v0.2.0 |
