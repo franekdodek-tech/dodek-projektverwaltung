@@ -7511,7 +7511,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.117';
+        const APP_VERSION = 'v1.6.118';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12221,8 +12221,8 @@ function applyPermissions() {
                     ${vkTile('VK End', '#28a745', totalVKEndcust, dbEndcust, dbPctEndcust, endcustomer)}
                 </div>
                 ${totalVKHand > 0 ? `
-                <div class="summary-card" style="background:white;border-radius:8px;padding:15px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.08);min-width:180px;text-align:right;border:2px solid #fd7e14;" title="Summe der Handpreise: feste Preise, Projektrabatt wird nicht angewendet">
-                    <div style="font-size:12px;color:#666;margin-bottom:4px;">VK Hand</div>
+                <div class="summary-card" style="background:white;border-radius:8px;padding:15px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.08);min-width:180px;text-align:right;border:2px solid #fd7e14;" title="Summe der Angebotspreise: feste Preise, Projektrabatt wird nicht angewendet">
+                    <div style="font-size:12px;color:#666;margin-bottom:4px;">Angebotspreis</div>
                     <div style="font-size:20px;font-weight:700;color:#fd7e14;">${formatCurrency(totalVKHand)}</div>
                     <div style="font-size:12px;color:#666;">DB: ${formatCurrency(dbHand)} (${dbPctHand.toFixed(1)}%)</div>
                 </div>` : ''}
@@ -12477,79 +12477,42 @@ function applyPermissions() {
             showMessage(`Vorkalkulation übernommen — bitte Projektnummer eintragen`, 'success');
         }
 
-        // Preis einer Position im Ausdruck: der Angebotspreis gilt immer (fest, ohne Projektrabatt),
-        // sonst der berechnete Preis der gewählten Basis ('hand' und 'end' = Endkunde, 'wv' = Wiederverkauf)
-        function quotePrintPrice(pos, basis, f) {
-            const hand = parseFloat(pos.vkHand) || 0;
-            if (hand > 0) return { price: hand, hand: true };
-            return { price: quoteConvertPrice(pos, basis === 'wv' ? 'wv' : 'end', true, f).price, hand: false };
+        // Ausgedruckt wird als Verkaufspreis ausschließlich der Angebotspreis (vkHand); null = keiner eingetragen
+        function quoteOfferPrice(pos) {
+            const v = parseFloat(pos.vkHand);
+            return v && isFinite(v) ? v : null;
         }
 
-        // Positionen mit Preis und Gesamtsumme (ohne Titel und Alternativpositionen)
-        function quotePrintTotals(q, basis, f) {
-            const items = (q.positions || [])
-                .filter(p => !isQuoteTitle(p) && isQuoteIncluded(p))
-                .map(pos => ({ pos, ...quotePrintPrice(pos, basis, f) }));
-            return {
-                total: items.reduce((s, x) => s + x.price, 0),
-                count: items.length,
-                withoutHand: items.filter(x => !x.hand).length
-            };
-        }
-
-        // Auswahlfenster vor dem Drucken
+        // Drucken: ohne Rückfrage, außer es fehlen Angebotspreise
         function printQuote() {
             const q = window.currentQuote;
             if (!q) return;
-            let stored = 'end';
-            try { stored = localStorage.getItem('dodek_print_basis') || 'end'; } catch (e) {}
-            if (!['hand', 'wv', 'end'].includes(stored)) stored = 'end';
+            const items = (q.positions || []).filter(p => !isQuoteTitle(p) && isQuoteIncluded(p));
+            const missing = items.filter(p => quoteOfferPrice(p) === null).length;
+            if (!missing) { writeQuotePrint(); return; }
             const overlay = document.createElement('div');
             overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
-            const check = (id, type, attrs, text) => `<label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;font-weight:400;"><input type="${type}" id="${id}" ${attrs} style="width:auto;margin:0;"> ${text}</label>`;
-            const radio = (id, value, text) => check(id, 'radio', `name="qpBasis" value="${value}" ${value === stored ? 'checked' : ''}`, text);
             overlay.innerHTML = `
-              <div style="background:#fff;border-radius:10px;padding:20px;width:480px;max-width:95vw;max-height:85vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
-                <h3 style="margin:0 0 12px;font-size:16px;color:#1a1a2e;">Kalkulation drucken</h3>
-                <div style="font-weight:600;margin-bottom:6px;">Preisbasis</div>
-                ${radio('qpHand', 'hand', 'VK Hand (Angebotspreise)')}
-                ${radio('qpWv', 'wv', 'VK Wiederverkauf (WV)')}
-                ${radio('qpEnd', 'end', 'VK Endkunde')}
-                <div style="font-size:12px;color:#666;margin-top:4px;">Ein eingetragener Angebotspreis gilt immer. Die Basis bestimmt den Preis der übrigen Positionen.</div>
-                <div style="border-top:1px solid #eee;margin:10px 0;"></div>
-                ${check('qpInternal', 'checkbox', '', 'Interne Angaben mitdrucken (EK, DB, Faktoren, Stücklisten)')}
-                <div id="qpSum" style="margin-top:10px;font-size:15px;font-weight:700;"></div>
-                <div id="qpNote" style="font-size:12px;color:#b45309;margin-top:4px;"></div>
+              <div style="background:#fff;border-radius:10px;padding:20px;width:420px;max-width:95vw;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+                <h3 style="margin:0 0 8px;font-size:16px;color:#1a1a2e;">Kalkulation drucken</h3>
+                <p id="qpText" style="font-size:14px;margin:0 0 6px;">${missing} von ${items.length} Positionen ${missing === 1 ? 'hat' : 'haben'} keinen Angebotspreis.</p>
+                <p style="font-size:12px;color:#666;margin:0;">Sie werden ohne Preis gedruckt und zählen nicht in die Summe.</p>
                 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
                   <button type="button" id="qpCancel" class="btn-secondary">Abbrechen</button>
-                  <button type="button" id="qpOk" class="btn-success">Drucken</button>
+                  <button type="button" id="qpOk" class="btn-success">Trotzdem drucken</button>
                 </div>
               </div>`;
             document.body.appendChild(overlay);
-            const q$ = sel => overlay.querySelector(sel);
-            const basis = () => q$('input[name="qpBasis"]:checked').value;
-            const update = () => {
-                const t = quotePrintTotals(q, basis(), getQuoteFactors());
-                q$('#qpSum').textContent = `Gesamtsumme ${formatCurrency(t.total)}`;
-                q$('#qpNote').textContent = t.withoutHand ? `${t.withoutHand} von ${t.count} Positionen ohne Angebotspreis, dafür ${basis() === 'wv' ? 'WV-Preis' : 'Endkundenpreis'}.` : '';
-            };
             const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
             const onKey = e => { if (e.key === 'Escape') close(); };
             document.addEventListener('keydown', onKey);
-            overlay.addEventListener('change', update);
             overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-            q$('#qpCancel').addEventListener('click', close);
-            q$('#qpOk').addEventListener('click', () => {
-                const chosen = basis(), internal = q$('#qpInternal').checked;
-                try { localStorage.setItem('dodek_print_basis', chosen); } catch (e) {}
-                close();
-                writeQuotePrint(chosen, internal);
-            });
-            update();
+            overlay.querySelector('#qpCancel').addEventListener('click', close);
+            overlay.querySelector('#qpOk').addEventListener('click', () => { close(); writeQuotePrint(); });
         }
 
-        // internal = false: Ausdruck ohne EK, DB, Faktoren und Stücklisten (für Kunden)
-        function writeQuotePrint(basis, internal) {
+        // Interner Ausdruck (EK, DB, Faktoren, Stücklisten); Verkaufspreis ist nur der Angebotspreis
+        function writeQuotePrint() {
             const q = window.currentQuote;
             if (!q) return;
 
@@ -12560,13 +12523,13 @@ function applyPermissions() {
             // Laufender Abschnitt (ab Titel bis zum nächsten Titel); Positionen vor dem ersten Titel gehören zu keinem Abschnitt
             let secTitle = null, secEK = 0, secVK = 0;
 
+            const priced = positions.filter(p => quoteOfferPrice(p) !== null);
             const totalEK = positions.reduce((s, p) => s + p.totalEK, 0);
-            const totalVK = quotePrintTotals(q, basis, f).total;
-            const db = totalVK - totalEK;
-            const cols = internal ? 6 : 4;
+            const totalVK = priced.reduce((s, p) => s + quoteOfferPrice(p), 0);
+            const db = totalVK - priced.reduce((s, p) => s + p.totalEK, 0);   // DB nur aus Positionen mit Angebotspreis
 
             const fmt = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-            const pct = (vk, ek) => vk !== 0 ? ((vk - ek) / vk * 100).toFixed(1) : '0.0';
+            const pct = (part, vk) => vk !== 0 ? (part / vk * 100).toFixed(1) : '0.0';
 
             const printWindow = window.open('', '_blank');
             printWindow.document.write(`
@@ -12604,19 +12567,19 @@ function applyPermissions() {
                     <div class="meta">
                         Kunde: ${escP(q.customer || '—')} &nbsp;|&nbsp; Datum: ${escP(q.date || '—')} &nbsp;|&nbsp; Dodek GmbH & Co. KG
                     </div>
-                    ${internal ? `<div class="factors">
+                    <div class="factors">
                         Faktor Wiederverkauf: ${f.reseller.toFixed(2)} &nbsp;|&nbsp;
                         Faktor Endkunde: ${f.endcustomer.toFixed(2)}
-                        ${f.discount > 0 ? ` &nbsp;|&nbsp; <strong style="color:#fd7e14;">Projektrabatt: ${f.discount.toFixed(1)} %</strong>` : ''}
-                    </div>` : ''}
+                    </div>
                     <table>
                         <thead>
                             <tr>
-                                <th style="width:${internal ? 36 : 56}%;">Beschreibung</th>
+                                <th style="width:36%;">Beschreibung</th>
                                 <th class="number">Menge</th>
-                                ${internal ? '<th class="number">EK/St.</th><th class="number">EK ges.</th>' : ''}
-                                <th class="number">Einzelpreis</th>
-                                <th class="number">Gesamtpreis</th>
+                                <th class="number">EK/St.</th>
+                                <th class="number">EK ges.</th>
+                                <th class="number">Angebot/St.</th>
+                                <th class="number">Angebotspreis</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -12624,14 +12587,13 @@ function applyPermissions() {
                                 if (isQuoteTitle(pos)) {
                                     secTitle = pos.description || '';
                                     secEK = 0; secVK = 0;
-                                    return `<tr class="pos-title"><td colspan="${cols}">${escP(secTitle) || '—'}</td></tr>`;
+                                    return `<tr class="pos-title"><td colspan="6">${escP(secTitle) || '—'}</td></tr>`;
                                 }
                                 const altClass = isQuoteIncluded(pos) ? '' : ' pos-alt';
                                 const hasBOM = pos.bom && pos.bom.length > 0;
                                 const qty = pos.quantity || 1;
-                                const { price, hand } = quotePrintPrice(pos, basis, f);
-                                const unit = hand ? Math.round(price / qty * 100) / 100 : roundToQuarter(price / qty);
-                                const bomRows = internal && hasBOM ? pos.bom.map(comp => {
+                                const price = quoteOfferPrice(pos);
+                                const bomRows = hasBOM ? pos.bom.map(comp => {
                                     const hasLP = comp.listPrice != null && comp.listPrice !== '' && comp.listPrice > 0;
                                     const rabattText = comp.discount != null && comp.discount !== 0
                                         ? (comp.discount > 0 ? `−${comp.discount}%` : `+${Math.abs(comp.discount)}%`)
@@ -12645,7 +12607,7 @@ function applyPermissions() {
                                     <td colspan="2"></td>
                                 </tr>`;
                                 }).join('') : '';
-                                const bomFooter = internal && hasBOM ? `
+                                const bomFooter = hasBOM ? `
                                 <tr class="bom-footer${altClass}">
                                     <td colspan="6" style="padding-left:16px;">
                                         EK gesamt (${pos.bom.length} Komp. × ${qty}×): <strong>${fmt(pos.totalEK)}</strong>
@@ -12655,19 +12617,20 @@ function applyPermissions() {
                                 <tr class="pos-header${altClass}">
                                     <td>${pos.articleId ? `<div style="font-size:8px;color:#888;font-weight:normal;">${escP(pos.articleId)}</div>` : ''}${altClass ? '<span class="alt-label">Alt.</span>' : ''}${escP(pos.description || '—')}</td>
                                     <td class="number">${qty}</td>
-                                    ${internal ? `<td class="number">${hasBOM ? '<em style="color:#888;font-size:9px;">→ BOM</em>' : fmt(pos.totalEK / qty)}</td>
-                                    <td class="number">${fmt(pos.totalEK)}</td>` : ''}
-                                    <td class="number">${fmt(unit)}</td>
-                                    <td class="number">${fmt(price)}${internal ? `<br><small style="color:#888;">(DB: ${fmt(price - pos.totalEK)} / ${pct(price, pos.totalEK)}%)</small>` : ''}</td>
+                                    <td class="number">${hasBOM ? '<em style="color:#888;font-size:9px;">→ BOM</em>' : fmt(pos.totalEK / qty)}</td>
+                                    <td class="number">${fmt(pos.totalEK)}</td>
+                                    <td class="number">${price === null ? '' : fmt(Math.round(price / qty * 100) / 100)}</td>
+                                    <td class="number">${price === null ? '' : `${fmt(price)}<br><small style="color:#888;">(DB: ${fmt(price - pos.totalEK)} / ${pct(price - pos.totalEK, price)}%)</small>`}</td>
                                 </tr>
                                 ${bomRows}${bomFooter}${(() => {
                                     // Zwischensumme nach der letzten Position eines Abschnitts
                                     if (secTitle === null) return '';
-                                    if (!altClass) { secEK += pos.totalEK; secVK += price; }
+                                    if (!altClass) { secEK += pos.totalEK; secVK += price || 0; }
                                     if (index !== allPositions.length - 1 && !isQuoteTitle(allPositions[index + 1])) return '';
                                     return `<tr class="pos-subtotal">
                                     <td colspan="3" style="text-align:right;">Zwischensumme ${escP(secTitle)}</td>
-                                    ${internal ? `<td class="number">${fmt(secEK)}</td><td></td>` : ''}
+                                    <td class="number">${fmt(secEK)}</td>
+                                    <td></td>
                                     <td class="number">${fmt(secVK)}</td>
                                 </tr>`;
                                 })()}`;
@@ -12675,14 +12638,14 @@ function applyPermissions() {
                         </tbody>
                     </table>
                     <div class="summary">
-                        ${internal ? `<div class="summary-box">
+                        <div class="summary-box">
                             <div class="summary-label">EK gesamt</div>
                             <div class="summary-value">${fmt(totalEK)}</div>
-                        </div>` : ''}
+                        </div>
                         <div class="summary-box" style="border:2px solid #366092;">
-                            <div class="summary-label">Gesamtsumme</div>
+                            <div class="summary-label">Angebotspreis</div>
                             <div class="summary-value" style="color:#366092;">${fmt(totalVK)}</div>
-                            ${internal ? `<div class="summary-label">DB: ${fmt(db)} (${pct(totalVK, totalEK)}%)</div>` : ''}
+                            <div class="summary-label">DB: ${fmt(db)} (${pct(db, totalVK)}%)${priced.length < positions.length ? `<br>nur ${priced.length} von ${positions.length} Positionen mit Angebotspreis` : ''}</div>
                         </div>
                     </div>
                     <script>window.onload = function() { window.print(); }<\/script>
