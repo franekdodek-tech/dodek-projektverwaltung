@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.108 |
+| `Projektuebersicht_APP.html` | v1.6.109 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -163,9 +163,10 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 
 ### Basiskalkulationen — `basiskalkulationView` (ab v1.6.108)
 - Wiederverwendbare Rechenvorlagen, je Baustein ein Eintrag der Liste `DodekBasiskalkulation` (`guidBasiskalkulation`; `Title` = Schlüssel, `BasisData` = mehrzeiliger Nur-Text mit JSON, `schemaVersion: 1`). Erster Baustein: `rohrleitung` (Wickelfalzrohr, Lieferung und Montage). **Preise und Parameter stehen nur in der Liste, im Code gibt es keine Standardwerte.**
-- `loadBasiskalkulation()` liest bei jedem Öffnen neu (Spaltenprüfung `Title`/`BasisData`, `basisValidate()`). Fehlt nur der Eintrag, können admin/editor ihn aus einer JSON-Datei anlegen (`importBasiskalkulation()`); ein vorhandener Eintrag wird nie überschrieben. Bearbeiten in der App gibt es noch nicht (Werte in SharePoint pflegen).
+- `loadBasiskalkulation()` liest bei jedem Öffnen neu (Spaltenprüfung `Title`/`BasisData`, `basisValidate()`). Fehlt nur der Eintrag, können admin/editor ihn aus einer JSON-Datei anlegen (`importBasiskalkulation()`); ein vorhandener Eintrag wird nie überschrieben.
 - Nennweiten sind Daten: Tabelle, Rechner und Herleitung entstehen aus `nennweiten` und `festpreise`, sortiert nach DN. `vkProM` (Excel-Wert) ist verbindlich; fehlt er, gilt der gerechnete Preis (Kennzeichen „gerechnet“).
 - Rechnung je Satz (`basisRowCalc()`): Material-EK = Menge × Listenpreis × (1 − Rabatt), Material-VK je Zeile = EK × (1 + Aufschlag) auf ganze Euro, Lohn = Satzlänge × `lohnProM` (EK = VK), Befestigung = Anteil vom Material-VK (EK 0). `kolonnensatzProStunde` und `minProM` sind nur Information. Marge = (VK − EK) / VK.
+- **Bearbeiten (ab v1.6.109, admin/editor):** Preise und Parameter werden in der App gepflegt (`startBasisEdit()`, Entwurf als Text in `basisDraft`; Prozentwerte in der Eingabe 82 ↔ 0.82). Eingaben mit Komma; `1.250` ohne Komma wird als mehrdeutig abgelehnt. Gerechnet wird mit `lohnProM`; `minProM` × Kolonnensatz wird nur als „aus Min“ angezeigt und nicht übernommen (die Rundungsregel der Excel ist nicht einheitlich). Ein leeres `vkProM` folgt der Rechnung. Speichern aktualisiert den vorhandenen Eintrag mit `IF-MATCH` auf den beim Laden gelesenen ETag (`minimalmetadata`), bei 412 Meldung statt Überschreiben; unbekannte JSON-Schlüssel bleiben erhalten. Ein ungespeicherter Entwurf bleibt beim Ansichtswechsel erhalten, geht aber beim Neuladen der Seite verloren.
 
 ### Anlagen — `anlagenView` (ab v1.6.63)
 - Daten aus SharePoint-Liste `DodekAnlagen` (`guidAnlagen`); `guidUVVPruefungen` und `guidUVVModule` werden ab v1.6.67 für das UVV-Prüfformular verwendet (siehe unten). `window.anlagenDatabase` (Schlüssel = SharePoint-Id), geladen von `loadAnlagenFromSharePoint()` in `initAppAfterLogin()`.

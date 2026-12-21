@@ -2653,6 +2653,8 @@
                     </select>
                 </div>
                 <div id="basisStand" style="font-size:13px;color:#b45309;font-weight:600;"></div>
+                <div id="basisMeta" style="font-size:12px;color:#666;margin-top:4px;"></div>
+                <div id="basisActions" style="margin-top:10px;"></div>
             </div>
             <div id="basisContent"></div>
         </div>
@@ -7499,7 +7501,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.108';
+        const APP_VERSION = 'v1.6.109';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -8493,6 +8495,8 @@ function applyPermissions() {
                 }
                 pushNav(viewName);
             }
+
+            if (currentName === 'basiskalkulation' && viewName !== 'basiskalkulation') basisOnLeave();
 
             // Zurück-Button (Sidebar: immer sichtbar, aber disabled wenn keine History)
             const sidebarBack = document.getElementById('sidebarBackBtn');
@@ -12787,6 +12791,7 @@ function applyPermissions() {
         // Preise und Parameter kommen ausschließlich aus BasisData; es gibt keine Standardwerte im Code.
 
         let basisData = null;          // geprüfter Inhalt von BasisData
+        let basisItem = null;          // Id, ETag und Änderungsstand des geladenen Eintrags
         let basisLoadSeq = 0;          // verwirft veraltete Antworten bei mehrfachem Öffnen
         const basisOpenRows = new Set(); // aufgeklappte Nennweiten
 
@@ -12878,10 +12883,15 @@ function applyPermissions() {
         }
 
         async function loadBasiskalkulation() {
+            if (basisIsDirty()) { renderBasisEditor(); return; } // ungespeicherter Entwurf bleibt
+            basisDraft = null;
             const seq = ++basisLoadSeq;
             const notFound = 'Basiskalkulation nicht gefunden, Liste DodekBasiskalkulation prüfen';
             basisData = null;
+            basisItem = null;
             document.getElementById('basisStand').textContent = '';
+            document.getElementById('basisMeta').textContent = '';
+            document.getElementById('basisActions').innerHTML = '';
             document.getElementById('basisContent').innerHTML = '<div class="positions-section">Wird geladen …</div>';
             try {
                 const guid = SP_CONFIG.guidBasiskalkulation;
@@ -12893,7 +12903,8 @@ function applyPermissions() {
                     return;
                 }
                 const key = document.getElementById('basisBaustein').value;
-                const res = await spFetch(`${basisItemsUrl()}?$select=Id,Title,BasisData&$filter=Title eq '${key}'&$top=1`);
+                const res = await spFetch(`${basisItemsUrl()}?$select=Id,Title,BasisData,Modified,Editor/Title&$expand=Editor&$filter=Title eq '${key}'&$top=1`,
+                    { headers: { 'Accept': 'application/json;odata=minimalmetadata' } }); // liefert odata.etag für das Speichern
                 if (seq !== basisLoadSeq) return;
                 const item = (res.value || [])[0];
                 if (!item) {
@@ -12909,6 +12920,7 @@ function applyPermissions() {
                 const err = basisValidate(d);
                 if (err.length) { basisMessage('BasisData ist fehlerhaft', err.join(' · ')); return; }
                 basisData = d;
+                basisItem = { id: item.Id, etag: item['odata.etag'], modified: item.Modified, editor: item.Editor && item.Editor.Title };
                 renderBasiskalkulation();
             } catch (e) {
                 console.error('Fehler beim Laden der Basiskalkulation:', e);
@@ -13005,6 +13017,12 @@ function applyPermissions() {
 
         function renderBasiskalkulation() {
             document.getElementById('basisStand').textContent = `Listenpreise Stand ${basisData.preisstand}, vor Verwendung prüfen`;
+            const modified = basisItem && basisItem.modified ? new Date(basisItem.modified) : null;
+            document.getElementById('basisMeta').textContent = modified && !isNaN(modified)
+                ? `Zuletzt geändert: ${modified.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}${basisItem.editor ? ', ' + basisItem.editor : ''}`
+                : '';
+            document.getElementById('basisActions').innerHTML = basisCanImport()
+                ? '<button type="button" class="btn-secondary" onclick="startBasisEdit()">✏️ Bearbeiten</button>' : '';
             document.getElementById('basisContent').innerHTML = `
                 <div class="positions-section">
                     <div class="section-header"><h3>Rechner</h3></div>
@@ -13030,6 +13048,344 @@ function applyPermissions() {
             renderBasisTable();
             updateBasisRechner();
         }
+
+        // ----- Basiskalkulation bearbeiten (admin/editor) -----
+        let basisDraft = null; // Eingaben als Text; null = kein Bearbeitungsmodus
+        let basisRowKey = 0;
+
+        const BASIS_PARAMS = [
+            ['rabatt', 'Rabatt (%)'], ['aufschlag', 'Aufschlag auf EK (%)'], ['befestigung', 'Befestigung (%)'],
+            ['kolonne', 'Kolonnensatz (€/h)'], ['satz', 'Satzlänge (m)'], ['preisstand', 'Preisstand']
+        ];
+        const BASIS_NW_FIELDS = [
+            ['dn', 'DN'], ['rohrLP', 'Rohr LP'], ['bogenLP', 'Bogen LP'], ['abzweigLP', 'Abzweig LP'], ['nippelLP', 'Nippel LP'],
+            ['lohnProM', 'Lohn €/m'], ['minProM', 'Min je m'], ['vkProM', 'VK je m']
+        ];
+        const BASIS_LP_FIELDS = ['rohrLP', 'bogenLP', 'abzweigLP', 'nippelLP'];
+
+        // Deutsche Eingabe: "28,19", "1.234,50". "1.250" ohne Komma ist mehrdeutig und gilt als ungültig.
+        function basisParse(s) {
+            const t = String(s).trim();
+            if (/^[1-9]\d{0,2}(\.\d{3})+,\d+$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
+            if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) return NaN;
+            return /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
+        }
+        const basisText = v => v == null ? '' : String(v).replace('.', ',');
+        const basisClean = v => Math.round(v * 1e10) / 1e10; // Gleitkomma-Rest bei Prozentumrechnung
+
+        function basisNwRow(n) {
+            const row = { key: ++basisRowKey, orig: n || {} };
+            BASIS_NW_FIELDS.forEach(([f]) => { row[f] = basisText(n ? n[f] : null); });
+            return row;
+        }
+        function basisFpRow(n) {
+            return { key: ++basisRowKey, orig: n || {}, dn: basisText(n ? n.dn : null), vkProM: basisText(n ? n.vkProM : null) };
+        }
+        const basisSortDraft = () => {
+            const by = (a, b) => (basisParse(a.dn) || Infinity) - (basisParse(b.dn) || Infinity) || a.key - b.key;
+            basisDraft.nw.sort(by);
+            basisDraft.fp.sort(by);
+        };
+        const basisSnapshot = d => JSON.stringify([d.p,
+            d.nw.map(r => BASIS_NW_FIELDS.map(([f]) => r[f])), d.fp.map(r => [r.dn, r.vkProM])]);
+        const basisIsDirty = () => !!basisDraft && basisSnapshot(basisDraft) !== basisDraft.start;
+
+        function startBasisEdit() {
+            if (!basisData || !basisCanImport()) return;
+            const p = basisData.parameter;
+            basisDraft = {
+                p: {
+                    rabatt: basisText(basisClean(p.rabatt * 100)), aufschlag: basisText(basisClean(p.aufschlagEK * 100)),
+                    befestigung: basisText(basisClean(p.befestigungProzent * 100)), kolonne: basisText(p.kolonnensatzProStunde),
+                    satz: basisText(p.satzLaengeM), preisstand: basisData.preisstand
+                },
+                nw: basisData.nennweiten.map(basisNwRow),
+                fp: (basisData.festpreise || []).map(basisFpRow)
+            };
+            basisSortDraft();
+            basisDraft.start = basisSnapshot(basisDraft);
+            basisDraft.startPreisstand = basisData.preisstand;
+            basisDraft.startLP = new Map(basisDraft.nw.map(r => [r.key, BASIS_LP_FIELDS.map(f => r[f]).join('|')]));
+            renderBasisEditor();
+        }
+        window.startBasisEdit = startBasisEdit;
+
+        function cancelBasisEdit() {
+            basisDraft = null;
+            loadBasiskalkulation();
+        }
+        window.cancelBasisEdit = cancelBasisEdit;
+
+        // Beim Verlassen der Ansicht: Änderungen bleiben als Entwurf erhalten
+        function basisOnLeave() {
+            if (basisIsDirty()) showMessage('Basiskalkulation: Änderungen noch nicht gespeichert. Sie bleiben bis zum Speichern oder Abbrechen erhalten.', 'error');
+            else basisDraft = null;
+        }
+
+        // Gerechneter Wert aus den aktuellen Eingaben; null, wenn Eingaben fehlen
+        function basisDraftCalc(row) {
+            const d = basisDraft.p;
+            const p = {
+                rabatt: basisParse(d.rabatt) / 100, aufschlagEK: basisParse(d.aufschlag) / 100,
+                befestigungProzent: basisParse(d.befestigung) / 100, satzLaengeM: basisParse(d.satz),
+                formteileProSatz: basisData.parameter.formteileProSatz
+            };
+            const n = {};
+            [...BASIS_LP_FIELDS, 'lohnProM'].forEach(f => { n[f] = basisParse(row[f]); });
+            if (!Object.values(n).every(isFinite) || !(p.satzLaengeM > 0)
+                || ![p.rabatt, p.aufschlagEK, p.befestigungProzent].every(isFinite) || p.rabatt > 1) return null;
+            return basisRowCalc(n, p).vkGerechnet;
+        }
+
+        // Nur die Vorschau-Zellen aktualisieren, damit der Eingabefokus erhalten bleibt
+        function updateBasisPreview() {
+            if (!basisDraft) return;
+            const kol = basisParse(basisDraft.p.kolonne);
+            basisDraft.nw.forEach(r => {
+                const cell = document.getElementById(`bc_${r.key}`);
+                if (!cell) return;
+                const calc = basisDraftCalc(r);
+                const vk = basisParse(r.vkProM);
+                let diff = '';
+                if (calc !== null && isFinite(vk)) {
+                    const x = basisClean(vk - calc);
+                    diff = `<span style="color:${x ? '#b45309' : '#28a745'};">Abw. ${x > 0 ? '+' : ''}${formatCurrency(x)}</span>`;
+                } else if (calc !== null && !r.vkProM.trim()) {
+                    diff = '<span style="color:#b45309;">gerechnet</span>';
+                }
+                cell.innerHTML = `${calc === null ? '—' : formatCurrency(calc)}<br><small>${diff}</small>`;
+                document.getElementById(`bt_${r.key}`).disabled = calc === null;
+                const min = basisParse(r.minProM);
+                document.getElementById(`bl_${r.key}`).textContent = isFinite(min) && isFinite(kol) ? `aus Min: ${basisNum(min / 60 * kol)}` : '';
+            });
+            const lpChanged = basisDraft.nw.some(r => basisDraft.startLP.get(r.key) !== BASIS_LP_FIELDS.map(f => r[f]).join('|'))
+                || basisDraft.startLP.size !== basisDraft.nw.length;
+            const hint = lpChanged && basisDraft.p.preisstand === basisDraft.startPreisstand;
+            document.getElementById('bp_preisstand').style.background = hint ? '#fff3cd' : '';
+            document.getElementById('basisStandHint').textContent = hint ? 'Listenpreise geändert, bitte Preisstand anpassen' : '';
+        }
+
+        function basisInput(list, key, field, value) {
+            if (list === 'p') basisDraft.p[field] = value;
+            else basisDraft[list].find(r => r.key === key)[field] = value;
+            updateBasisPreview();
+        }
+        window.basisInput = basisInput;
+
+        // Nach Änderung einer DN neu sortieren; Fokus bleibt auf dem zuletzt gewählten Feld
+        function basisResort() {
+            setTimeout(() => {
+                if (!basisDraft) return;
+                const id = document.activeElement && document.activeElement.id;
+                basisSortDraft();
+                renderBasisEditor();
+                const el = id && document.getElementById(id);
+                if (el) el.focus();
+            }, 0);
+        }
+        window.basisResort = basisResort;
+
+        function addBasisRow(list) {
+            const row = list === 'nw' ? basisNwRow() : basisFpRow();
+            basisDraft[list].push(row);
+            renderBasisEditor();
+            document.getElementById(`bf_${row.key}_dn`).focus();
+        }
+        window.addBasisRow = addBasisRow;
+
+        function removeBasisRow(list, key) {
+            basisDraft[list] = basisDraft[list].filter(r => r.key !== key);
+            renderBasisEditor();
+        }
+        window.removeBasisRow = removeBasisRow;
+
+        function takeBasisCalc(key) {
+            const row = basisDraft.nw.find(r => r.key === key);
+            const calc = row && basisDraftCalc(row);
+            if (calc == null) return;
+            row.vkProM = basisText(calc);
+            document.getElementById(`bf_${key}_vkProM`).value = row.vkProM;
+            updateBasisPreview();
+        }
+        window.takeBasisCalc = takeBasisCalc;
+
+        // Leere VK-Felder bleiben leer, sie folgen ohnehin der Rechnung
+        function recalcAllBasis() {
+            const changes = basisDraft.nw.map(r => ({ r, calc: basisDraftCalc(r) }))
+                .filter(x => x.calc !== null && x.r.vkProM.trim() && basisParse(x.r.vkProM) !== x.calc);
+            if (!changes.length) { showMessage('Alle eingetragenen VK je m entsprechen bereits der Rechnung', 'success'); return; }
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+            overlay.innerHTML = `
+              <div style="background:#fff;border-radius:10px;padding:20px;width:460px;max-width:95vw;max-height:85vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+                <h3 style="margin:0 0 10px;font-size:16px;color:#1a1a2e;">Alle VK je m neu rechnen?</h3>
+                <p style="font-size:13px;">${changes.length} eingetragene Werte werden überschrieben (gespeichert wird erst mit „Speichern“):</p>
+                <ul style="font-size:13px;margin:8px 0 0 18px;">${changes.map(x => `<li>DN ${escapeHtml(x.r.dn)}: ${escapeHtml(x.r.vkProM)} → ${basisText(x.calc)} €</li>`).join('')}</ul>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+                  <button type="button" id="basisRecalcCancel" class="btn-secondary">Abbrechen</button>
+                  <button type="button" id="basisRecalcOk" class="btn-success">Überschreiben</button>
+                </div>
+              </div>`;
+            document.body.appendChild(overlay);
+            overlay.querySelector('#basisRecalcCancel').addEventListener('click', () => overlay.remove());
+            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+            overlay.querySelector('#basisRecalcOk').addEventListener('click', () => {
+                changes.forEach(x => { x.r.vkProM = basisText(x.calc); });
+                overlay.remove();
+                renderBasisEditor();
+            });
+        }
+        window.recalcAllBasis = recalcAllBasis;
+
+        function renderBasisEditor() {
+            document.getElementById('basisActions').innerHTML = '';
+            document.getElementById('basisStand').textContent = `Listenpreise Stand ${basisData.preisstand}, vor Verwendung prüfen`;
+            const attr = s => escapeHtml(String(s));
+            const input = (list, r, f, width) => `<input type="text" id="bf_${r.key}_${f}" value="${attr(r[f])}" style="width:${width}px;padding:5px;text-align:right;"
+                oninput="basisInput('${list}', ${r.key}, '${f}', this.value)" ${f === 'dn' ? 'onchange="basisResort()"' : ''}>`;
+            const del = (list, r) => `<button type="button" class="btn-danger btn-small" title="Zeile löschen" onclick="removeBasisRow('${list}', ${r.key})">×</button>`;
+            document.getElementById('basisContent').innerHTML = `
+                <div class="positions-section">
+                    <div class="section-header"><h3>Parameter</h3></div>
+                    <div style="display:flex;gap:15px;flex-wrap:wrap;">
+                        ${BASIS_PARAMS.map(([k, label]) => `<div><label>${label}</label><br>
+                            <input type="text" id="bp_${k}" value="${attr(basisDraft.p[k])}" oninput="basisInput('p', 0, '${k}', this.value)" style="padding:7px 10px;width:150px;text-align:right;"></div>`).join('')}
+                    </div>
+                    <div id="basisStandHint" style="font-size:12px;color:#b45309;font-weight:600;margin-top:8px;"></div>
+                </div>
+                <div class="positions-section">
+                    <div class="section-header"><h3>Nennweiten</h3>
+                        <div style="display:flex;gap:8px;">
+                            <button type="button" class="btn-secondary" onclick="recalcAllBasis()">Alle neu rechnen</button>
+                            <button type="button" class="btn-success" onclick="addBasisRow('nw')">+ Nennweite</button>
+                        </div></div>
+                    <div class="positions-table-wrapper"><table>
+                        <thead><tr>${BASIS_NW_FIELDS.map(([, label]) => `<th style="padding:8px 4px;">${label}</th>`).join('')}<th style="padding:8px 4px;">gerechnet</th><th title="↙ = gerechneten Wert übernehmen">↙</th></tr></thead>
+                        <tbody>${basisDraft.nw.map(r => `<tr>
+                            ${BASIS_NW_FIELDS.map(([f]) => `<td style="padding:6px 4px;vertical-align:top;">${input('nw', r, f, f === 'dn' || f === 'minProM' ? 46 : 60)}${f === 'lohnProM' ? `<div id="bl_${r.key}" style="font-size:10px;color:#888;"></div>` : ''}</td>`).join('')}
+                            <td id="bc_${r.key}" class="number-cell" style="white-space:nowrap;padding:6px 4px;vertical-align:top;"></td>
+                            <td style="white-space:nowrap;padding:6px 4px;vertical-align:top;"><button type="button" id="bt_${r.key}" class="btn-secondary btn-small" title="Gerechneten Wert übernehmen" onclick="takeBasisCalc(${r.key})">↙</button> ${del('nw', r)}</td>
+                        </tr>`).join('')}</tbody>
+                    </table></div>
+                    <p style="font-size:12px;color:#666;margin-top:8px;">VK je m leer = es gilt der gerechnete Wert. Gerechnet wird mit „Lohn €/m“; „aus Min“ (Minuten × Kolonnensatz) ist nur zur Information.</p>
+                </div>
+                <div class="positions-section">
+                    <div class="section-header"><h3>Festpreise</h3><button type="button" class="btn-success" onclick="addBasisRow('fp')">+ Festpreis</button></div>
+                    <table style="width:auto;">
+                        <thead><tr><th>DN</th><th>VK je m</th><th></th></tr></thead>
+                        <tbody>${basisDraft.fp.map(r => `<tr><td>${input('fp', r, 'dn', 70)}</td><td>${input('fp', r, 'vkProM', 90)}</td><td>${del('fp', r)}</td></tr>`).join('')}</tbody>
+                    </table>
+                </div>
+                <div class="positions-section">
+                    <div id="basisErrors" style="color:#dc3545;font-size:13px;"></div>
+                    <div style="display:flex;gap:10px;">
+                        <button type="button" id="basisSaveBtn" class="btn-success" onclick="saveBasisEdit()">💾 Speichern</button>
+                        <button type="button" class="btn-secondary" onclick="cancelBasisEdit()">Abbrechen</button>
+                    </div>
+                </div>`;
+            updateBasisPreview();
+        }
+
+        function basisShowErrors(list) {
+            const box = document.getElementById('basisErrors');
+            if (box) box.innerHTML = list.length ? `<ul style="margin:0 0 12px 18px;">${list.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : '';
+        }
+
+        // Eingaben prüfen und auf den geladenen Daten aufsetzen (unbekannte Schlüssel bleiben erhalten)
+        function basisBuildFromDraft() {
+            const errors = [];
+            const read = (text, label, optional) => {
+                if (!String(text).trim()) { if (!optional) errors.push(`${label} fehlt`); return null; }
+                const v = basisParse(text);
+                if (!isFinite(v)) errors.push(`${label}: „${text}“ ist keine gültige, nicht negative Zahl (Komma als Dezimalzeichen)`);
+                return v;
+            };
+            const d = basisDraft.p;
+            const percent = (k, label) => {
+                const v = read(d[k], label);
+                if (v > 100) errors.push(`${label} muss zwischen 0 und 100 liegen`);
+                return v === null ? null : basisClean(v / 100);
+            };
+            const positive = (k, label) => {
+                const v = read(d[k], label);
+                if (v === 0) errors.push(`${label} muss größer 0 sein`);
+                return v;
+            };
+            const rabatt = percent('rabatt', 'Rabatt');
+            const aufschlagEK = percent('aufschlag', 'Aufschlag auf EK');
+            const befestigungProzent = percent('befestigung', 'Befestigung');
+            const kolonnensatzProStunde = positive('kolonne', 'Kolonnensatz');
+            const satzLaengeM = positive('satz', 'Satzlänge');
+            if (!d.preisstand.trim()) errors.push('Preisstand fehlt');
+
+            const seen = new Set();
+            const readDn = (r, label) => {
+                const v = read(r.dn, `${label}: DN`);
+                if (v === null || !isFinite(v)) return v;
+                if (!Number.isInteger(v) || v <= 0) errors.push(`DN ${r.dn}: muss eine ganze Zahl größer 0 sein`);
+                else if (seen.has(v)) errors.push(`DN ${v} kommt mehrfach vor`);
+                seen.add(v);
+                return v;
+            };
+            const nennweiten = basisDraft.nw.map((r, i) => {
+                const name = r.dn.trim() ? `DN ${r.dn.trim()}` : `Nennweite Zeile ${i + 1}`;
+                const out = { ...r.orig, dn: readDn(r, name) };
+                BASIS_NW_FIELDS.slice(1).forEach(([f, label]) => {
+                    const v = read(r[f], `${name}: ${label}`, f === 'vkProM');
+                    if (v === null) delete out[f]; else out[f] = v;
+                });
+                return out;
+            });
+            const festpreise = basisDraft.fp.map((r, i) => {
+                const name = r.dn.trim() ? `Festpreis DN ${r.dn.trim()}` : `Festpreis Zeile ${i + 1}`;
+                return { ...r.orig, dn: readDn(r, name), vkProM: read(r.vkProM, `${name}: VK je m`) };
+            });
+            if (!nennweiten.length) errors.push('Mindestens eine Nennweite ist erforderlich');
+            if (errors.length) return { errors };
+
+            const data = JSON.parse(JSON.stringify(basisData));
+            data.parameter = { ...data.parameter, rabatt, aufschlagEK, befestigungProzent, kolonnensatzProStunde, satzLaengeM };
+            data.preisstand = d.preisstand.trim();
+            data.nennweiten = nennweiten.sort((a, b) => a.dn - b.dn);
+            if (festpreise.length || data.festpreise) data.festpreise = festpreise.sort((a, b) => a.dn - b.dn);
+            return { errors: basisValidate(data), data };
+        }
+
+        // Aktualisiert den vorhandenen Eintrag; IF-MATCH mit dem ETag vom Laden verhindert stilles Überschreiben
+        async function saveBasisEdit() {
+            if (!basisDraft || !basisItem || !basisCanImport() || window._basisSaving) return;
+            const { errors, data } = basisBuildFromDraft();
+            basisShowErrors(errors);
+            if (errors.length) { showMessage('Nicht gespeichert, bitte Eingaben prüfen', 'error'); return; }
+            const conflict = 'Nicht gespeichert: Der Eintrag wurde zwischenzeitlich geändert, bitte neu laden (Abbrechen lädt neu und verwirft die Eingaben).';
+            const url = `${basisItemsUrl()}(${basisItem.id})`;
+            const btn = document.getElementById('basisSaveBtn');
+            window._basisSaving = true;
+            btn.disabled = true;
+            try {
+                if (!basisItem.etag) { // ohne ETag: Änderungszeit vergleichen
+                    const cur = await spFetch(`${url}?$select=Modified`);
+                    if (cur.Modified !== basisItem.modified) { basisShowErrors([conflict]); return; }
+                }
+                await spFetch(url, {
+                    method: 'PATCH',
+                    headers: { 'IF-MATCH': basisItem.etag || '*', 'X-HTTP-Method': 'MERGE' },
+                    body: JSON.stringify({ BasisData: JSON.stringify(data) })
+                });
+                basisDraft = null;
+                showMessage('Basiskalkulation gespeichert', 'success');
+                await loadBasiskalkulation();
+            } catch (e) {
+                console.error('Fehler beim Speichern der Basiskalkulation:', e);
+                const text = /SharePoint Fehler 412/.test(e.message) ? conflict : 'Fehler beim Speichern: ' + e.message;
+                basisShowErrors([text]);
+                showMessage(text, 'error');
+            } finally {
+                window._basisSaving = false;
+                btn.disabled = false;
+            }
+        }
+        window.saveBasisEdit = saveBasisEdit;
 
         function saveQuotePositionAsArticle(index) {
             const pos = window.currentQuote.positions[index];
