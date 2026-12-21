@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bestellformular – Filter & Ventilator | Dodek Technik · v0.6.0</title>
+<title>Bestellformular – Filter & Ventilator | Dodek Technik · v0.6.1</title>
 <style>
   :root {
     --rot: #CC0000;
@@ -125,7 +125,23 @@
     padding: 12mm 14mm 12mm;
     box-shadow: 0 2px 16px rgba(0,0,0,0.2);
     border-top: 3px solid var(--grau-mittel);
+    zoom: var(--seiten-zoom, 1);
   }
+
+  /* ── ZOOM (nur Bildschirm) ── */
+  .zoom-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 20px 0;
+  }
+  .zoom-bar span { min-width: 40px; text-align: center; font-size: 11px; font-weight: 700; }
+  /* Scrollbalken immer da, damit die verfügbare Breite beim Skalieren nicht springt */
+  @media screen { html { overflow-y: scroll; } }
+  /* Schmale Bildschirme: Tab-Leiste umbrechen, sonst horizontales Scrollen */
+  @media screen and (max-width: 940px) { .tab-bar, .tab-aktionen { flex-wrap: wrap; } }
 
   /* ── KOPF ── */
   .kopf {
@@ -221,9 +237,9 @@
   /* ── PRINT ── */
   @media print {
     body { background: white; font-size: 9.5px; }
-    .tab-bar, .dateiname-bar { display: none !important; }
+    .tab-bar, .dateiname-bar, .zoom-bar { display: none !important; }
     .tab-content { padding: 0 !important; }
-    .seite { box-shadow: none; width: 100%; border-top: none; }
+    .seite { box-shadow: none; width: 100%; border-top: none; zoom: 1; }
     .section { margin-bottom: 4px; page-break-inside: avoid; }
     .section-body { padding: 4px 6px; }
     .meta-grid { padding: 5px 6px; margin-bottom: 5px; }
@@ -256,7 +272,7 @@
     <button class="btn-dateiname" onclick="exportiereJSONSP()">📤 JSON exportieren</button>
     <label class="btn-dateiname" style="cursor:pointer;">📥 JSON importieren<input type="file" accept="application/json" style="display:none" onchange="importiereJSONSP(event)"></label>
     <button class="btn-druck" onclick="drucken()">🖨 Drucken / PDF</button>
-    <span style="font-size:10px;color:#999;margin-left:8px;align-self:center;">v0.6.0</span>
+    <span style="font-size:10px;color:#999;margin-left:8px;align-self:center;">v0.6.1</span>
   </div>
 </div>
 
@@ -264,6 +280,14 @@
 <div class="dateiname-bar hidden" id="dateiname-bar">
   Vorgeschlagener Dateiname: <strong id="dateiname-text">–</strong>
   <span style="color:var(--grau-dunkel);font-size:9px">(zum Kopieren markieren)</span>
+</div>
+
+<!-- ZOOM-LEISTE -->
+<div class="zoom-bar">
+  <button type="button" class="btn-dateiname" onclick="zoomSchritt(-10)" title="Verkleinern">−</button>
+  <span id="zoom-anzeige">100 %</span>
+  <button type="button" class="btn-dateiname" onclick="zoomSchritt(10)" title="Vergrößern">+</button>
+  <button type="button" class="btn-dateiname" onclick="zoomBreiteAnpassen()">Breite anpassen</button>
 </div>
 
 
@@ -737,6 +761,39 @@
       window.print();
       document.title = 'Bestellformular – Filter & Ventilator | Dodek Technik';
     }
+
+  /* ── ZOOM ── */
+  var ZOOM_MIN = 60, ZOOM_MAX = 200;
+  var SEITE_BREITE_PX = 210 * 96 / 25.4; // natürliche Breite von .seite (210 mm)
+  var zoomProzent = 100;
+  var zoomAutomatisch = true; // false, sobald manuell gezoomt wurde
+
+  function setzeZoom(prozent) {
+    zoomProzent = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, prozent));
+    document.documentElement.style.setProperty('--seiten-zoom', zoomProzent / 100);
+    document.getElementById('zoom-anzeige').textContent = zoomProzent + ' %';
+  }
+
+  function passeBreiteAn() {
+    if (!zoomAutomatisch) return;
+    var breite = document.documentElement.clientWidth;
+    if (!breite) return; // iframe noch ausgeblendet
+    // 40 px = seitlicher Innenabstand von .tab-content
+    setzeZoom(Math.floor((breite - 40) / SEITE_BREITE_PX * 100));
+  }
+
+  function zoomSchritt(delta) {
+    zoomAutomatisch = false;
+    setzeZoom(zoomProzent + delta);
+  }
+
+  function zoomBreiteAnpassen() {
+    zoomAutomatisch = true;
+    passeBreiteAn();
+  }
+
+  window.addEventListener('resize', passeBreiteAn);
+  passeBreiteAn();
 
   /* ── JSON EXPORT / IMPORT ── */
 
