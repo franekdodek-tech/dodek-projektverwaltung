@@ -34,7 +34,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 |---|---|
 | `Projektuebersicht_APP.html` | v1.6.107 |
 | `spedition.html` | v0.6.2 |
-| `bestellung.html` | v0.6.1 |
+| `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
 
 - `Projektuebersicht_APP.html`: Version steht als `const APP_VERSION = 'v...'` im JS-Block.

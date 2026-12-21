@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bestellformular – Filter & Ventilator | Dodek Technik · v0.6.1</title>
+<title>Bestellformular – Filter & Ventilator | Dodek Technik · v0.6.2</title>
 <style>
   :root {
     --rot: #CC0000;
@@ -272,7 +272,7 @@
     <button class="btn-dateiname" onclick="exportiereJSONSP()">📤 JSON exportieren</button>
     <label class="btn-dateiname" style="cursor:pointer;">📥 JSON importieren<input type="file" accept="application/json" style="display:none" onchange="importiereJSONSP(event)"></label>
     <button class="btn-druck" onclick="drucken()">🖨 Drucken / PDF</button>
-    <span style="font-size:10px;color:#999;margin-left:8px;align-self:center;">v0.6.1</span>
+    <span style="font-size:10px;color:#999;margin-left:8px;align-self:center;">v0.6.2</span>
   </div>
 </div>
 
@@ -316,6 +316,7 @@
       <label class="lbl">Liefertermin<input type="text" id="f-liefert"></label>
       
       <label class="lbl span2">Aufstellungsplan-Nr.<input type="text" id="f-aufstell"></label>
+      <label class="lbl span3">Lieferant<input type="text" id="f-lieferant" oninput="aktualisierDateiname()"></label>
     </div>
 
   <!-- FILTER GRUNDDATEN -->
@@ -534,6 +535,7 @@
     <label class="lbl">Bestelldatum<input type="date" id="v-datum" oninput="aktualisierDateiname()"></label>
     <label class="lbl">Liefertermin<input type="text" id="v-liefert"></label>
     <label class="lbl span2">Aufstellungsplan-Nr.<input type="text" id="v-sigg-a"></label>
+    <label class="lbl span3">Lieferant<input type="text" id="v-lieferant" oninput="aktualisierDateiname()"></label>
   </div>
 
   <!-- ALLGEMEIN -->
@@ -733,13 +735,13 @@
     if (aktiverTab === 'filter') {
       var datum   = dateinameDatum(document.getElementById('f-datum').value);
       var comNr   = (document.getElementById('f-com-nr').value || '').trim();
-      var lief    = (document.getElementById('f-lieferant') ? document.getElementById('f-lieferant').value : '') || 'Lieferant';
+      var lief    = (document.getElementById('f-lieferant').value || '').trim();
       var typ     = (document.getElementById('f-typ').value || '').trim();
       name = ['BE DT', datum, comNr, lief, typ, 'Beiblatt'].filter(Boolean).join(' ');
     } else {
       var datum   = dateinameDatum(document.getElementById('v-datum').value);
       var comNr   = (document.getElementById('v-com-nr').value || '').trim();
-      var lief    = (document.getElementById('v-lieferant') ? document.getElementById('v-lieferant').value : '') || 'Lieferant';
+      var lief    = (document.getElementById('v-lieferant').value || '').trim();
       var typ     = (document.getElementById('v-typ').value || '').trim();
       name = ['BE DT', datum, comNr, lief, typ, 'Beiblatt'].filter(Boolean).join(' ');
     }
@@ -808,12 +810,23 @@
 
   // Jedem Feld einen stabilen Schlüssel geben: vorhandene ID nutzen,
   // sonst automatisch einen Positions-Schlüssel vergeben (auto_0, auto_1, ...)
+  // Später ergänzte Felder zählen bei der Positionsnummer nicht mit, sonst
+  // verschieben sich die auto_-Schlüssel bereits gespeicherter Bestellungen
+  var SPAETERE_FELDER = ['f-lieferant', 'v-lieferant'];
+
   function initFormKeys() {
-    alleFormFelder().forEach(function(el, i) {
+    var i = 0;
+    alleFormFelder().forEach(function(el) {
       if (!el.dataset.fkey) {
         el.dataset.fkey = el.id ? el.id : 'auto_' + i;
       }
+      if (SPAETERE_FELDER.indexOf(el.id) < 0) i++;
     });
+  }
+
+  // Ältere Datensätze kennen diese Felder nicht — vor dem Befüllen leeren
+  function leereSpaetereFelder() {
+    SPAETERE_FELDER.forEach(function(id) { document.getElementById(id).value = ''; });
   }
 
   function exportiereJSON() {
@@ -943,6 +956,7 @@
     currentBestSpId = rec._spId || null;
     currentBestId = rec._id || null;
     zeigTab(rec.aktiverTab || 'filter');
+    leereSpaetereFelder();
     alleFormFelder().forEach(function(el) {
       var key = el.dataset.fkey;
       if (!(key in rec)) return;
@@ -999,6 +1013,7 @@
         zeigTab(tab);
 
         // Alle Formularfelder befüllen
+        leereSpaetereFelder();
         alleFormFelder().forEach(function(el) {
           var key = el.dataset.fkey;
           if (!(key in daten)) return;
