@@ -7502,7 +7502,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.114';
+        const APP_VERSION = 'v1.6.115';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -11860,6 +11860,18 @@ function applyPermissions() {
         }
         window.moveQuotePosition = moveQuotePosition;
 
+        // An den Anfang (toEnd = false) oder ans Ende der Kalkulation
+        function moveQuotePositionTo(index, toEnd) {
+            const positions = window.currentQuote.positions;
+            if (!positions[index]) return;
+            const [item] = positions.splice(index, 1);
+            const target = toEnd ? positions.length : 0;
+            positions.splice(target, 0, item);
+            renderQuotePositions();
+            showQuoteRow(target);
+        }
+        window.moveQuotePositionTo = moveQuotePositionTo;
+
         function updateQuotePosition(index, field, value) {
             const pos = window.currentQuote.positions[index];
             if (!pos) return;
@@ -11921,7 +11933,7 @@ function applyPermissions() {
                     secTitle = pos.description || '';
                     secEK = 0; secWV = 0; secEnd = 0;
                     return `
-                <tr class="quote-title-row">
+                <tr class="quote-title-row" data-pos="${index}" tabindex="-1">
                     <td colspan="11" class="editable-cell">
                         <div style="font-size:10px;color:#666;margin-bottom:2px;">Titel</div>
                         <input type="text" class="quote-title-input" value="${escHtml(pos.description || '')}"
@@ -11929,8 +11941,10 @@ function applyPermissions() {
                                onchange="updateQuoteTitle(${index}, this.value)">
                     </td>
                     <td class="action-cell" style="white-space:nowrap;">
+                        ${index === 0 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePositionTo(${index}, false)" class="btn-secondary btn-small" title="Titel an den Anfang" style="font-size:11px;padding:2px 6px;">⤒</button>`}
                         ${index === 0 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePosition(${index}, -1)" class="btn-secondary btn-small" title="Titel nach oben" style="font-size:11px;padding:2px 6px;">↑</button>`}
                         ${index === positions.length - 1 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePosition(${index}, 1)" class="btn-secondary btn-small" title="Titel nach unten" style="font-size:11px;padding:2px 6px;">↓</button>`}
+                        ${index === positions.length - 1 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePositionTo(${index}, true)" class="btn-secondary btn-small" title="Titel ans Ende" style="font-size:11px;padding:2px 6px;">⤓</button>`}
                         <button onclick="deleteQuotePosition(${index})" class="btn-danger btn-small">Löschen</button>
                     </td>
                 </tr>`;
@@ -12032,7 +12046,7 @@ function applyPermissions() {
                 }).join('')) : '';
 
                 return `
-                <tr class="quote-pos-header ${exclClass}">
+                <tr class="quote-pos-header ${exclClass}" data-pos="${index}" tabindex="-1">
                     <td style="text-align:center;vertical-align:middle;">
                         <input type="checkbox" ${included ? 'checked' : ''}
                                onchange="toggleQuotePositionIncluded(${index}, this.checked)"
@@ -12058,7 +12072,8 @@ function applyPermissions() {
                             return `<button onclick="openStammPicker('bom', ${index})" class="btn-secondary btn-small" style="font-size:11px;" title="Artikel aus Stamm als EK-Position hinzufügen (mit Suche und Filter)">🔍 Aus Stamm…</button>`;
                         })()}
                         <button onclick="addQuoteBOMItem(${index})" class="btn-secondary btn-small" title="Komponente manuell hinzufügen" style="font-size:11px;">+</button>
-                        <button onclick="copyQuotePosition(${index})" class="btn-secondary btn-small" title="Position kopieren" style="font-size:11px;">⧉</button>
+                        <button onclick="copyQuotePosition(${index})" class="btn-secondary btn-small" title="Position kopieren (direkt dahinter)" style="font-size:11px;">⧉</button>
+                        <button onclick="copyQuotePosition(${index}, true)" class="btn-secondary btn-small" title="Kopie ans Ende" style="font-size:11px;">⧉↓</button>
                         <button onclick="saveQuotePositionAsArticle(${index})" class="btn-secondary btn-small" ${pos.unitEKfix > 0 ? 'disabled title="Rohrleitungen bitte aus der Basiskalkulation übernehmen, nicht als Stammartikel speichern." style="font-size:11px;opacity:0.4;cursor:not-allowed;"' : 'title="Als Artikel speichern" style="font-size:11px;"'}>💾</button>
                         ${hasBOM ? `<button onclick="toggleQuoteBOM(${index})" class="btn-secondary btn-small" style="font-size:11px;padding:2px 5px;max-width:80px;overflow:hidden;text-overflow:ellipsis;" title="${bomCollapsed ? 'BOM einblenden' : 'BOM ausblenden'}">${bomCollapsed ? '▶' : '▼'} ${pos.bom.length}×</button>` : ''}
                     </td>
@@ -12110,8 +12125,10 @@ function applyPermissions() {
                                    vkHand                          ? 'background:#fff8e1;border-color:#f0b429;color:#b45309;' : ''}">
                     </td>
                     <td class="action-cell" style="white-space:nowrap;">
+                        ${index === 0 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePositionTo(${index}, false)" class="btn-secondary btn-small" title="Position an den Anfang" style="font-size:11px;padding:2px 6px;">⤒</button>`}
                         ${index === 0 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePosition(${index}, -1)" class="btn-secondary btn-small" title="Position nach oben" style="font-size:11px;padding:2px 6px;">↑</button>`}
                         ${index === positions.length - 1 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePosition(${index}, 1)" class="btn-secondary btn-small" title="Position nach unten" style="font-size:11px;padding:2px 6px;">↓</button>`}
+                        ${index === positions.length - 1 ? '<span style="display:inline-block;width:26px;"></span>' : `<button onclick="moveQuotePositionTo(${index}, true)" class="btn-secondary btn-small" title="Position ans Ende" style="font-size:11px;padding:2px 6px;">⤓</button>`}
                         <button onclick="deleteQuotePosition(${index})" class="btn-danger btn-small">Löschen</button>
                     </td>
                 </tr>
@@ -12818,14 +12835,25 @@ function applyPermissions() {
             setTimeout(() => document.getElementById('bomImportSearch')?.focus(), 50);
         }
 
-        function copyQuotePosition(index) {
-            const pos = window.currentQuote.positions[index];
+        // Neue bzw. versetzte Zeile fokussieren und bei Bedarf in den sichtbaren Bereich scrollen
+        function showQuoteRow(index) {
+            const row = document.querySelector(`#quotePositionsTable tr[data-pos="${index}"]`);
+            if (!row) return;
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({ block: 'nearest' });
+        }
+
+        function copyQuotePosition(index, toEnd) {
+            const positions = window.currentQuote.positions;
+            const pos = positions[index];
             if (!pos) return;
             const copy = JSON.parse(JSON.stringify(pos));
             copy.id = `qpos_${Date.now()}`;
-            window.currentQuote.positions.splice(index + 1, 0, copy);
+            const target = toEnd ? positions.length : index + 1;
+            positions.splice(target, 0, copy);
             renderQuotePositions();
-            window.showMessage('Position kopiert', 'success');
+            window.showMessage(toEnd ? 'Position ans Ende kopiert' : 'Position kopiert', 'success');
+            showQuoteRow(target); // nach der Meldung, die sonst nach oben scrollen könnte
         }
         window.copyQuotePosition = copyQuotePosition;
 
