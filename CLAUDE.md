@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.113 |
+| `Projektuebersicht_APP.html` | v1.6.114 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -172,8 +172,9 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 - **Schema:** gelesen und importiert werden Version 1 und 2 (`parameter.aufschlagEK` und `nennweiten[].vkProM` werden ignoriert), gespeichert wird immer Version 2 ohne diese Schlüssel (`basisToV2()`).
 - **In Kalkulation übernehmen (ab v1.6.113):** eine Position je Nennweite, Menge in Metern; `basisPositionData()` ist die einzige Stelle für Artikelsuche und Übernahme-Knopf (`openBasisTake()`, nicht bei Festpreisen). `unitPrice` = Material-EK je m × (1 + Befestigung) + `lohnProM` (EK liegt damit über dem der Basiskalkulation-Ansicht), `unitEKfix` = `lohnProM`, `articleId` = `artikelNr`. Die Artikelsuche der Kalkulation („Basiskalkulation: Rohrleitung“) lädt den Eintrag einmal je Sitzung (`basisPickData()`, `basisPickCache`; neu nach Laden/Import in der Basiskalkulation). Die Zwei-Positionen-Lösung aus v1.6.112 ist entfallen.
 - **Positionsfeld `unitEKfix` (ab v1.6.113):** Anteil des EK je Einheit ohne Faktoraufschlag. `quoteVK()`: VK = ((EK − Fix) × Faktor + Fix) × (1 − Projektrabatt), Rundung wie bisher; Fix höchstens so groß wie `unitPrice`, bei Stückliste wirkungslos. **Jede VK-Rechnung läuft über `quoteVK()`.** `noFactor` (v1.6.112, VK = EK) wird nicht mehr erzeugt, aber weiter ausgewertet.
-- **In Projekt umwandeln (ab v1.6.113):** Dialog mit Preisbasis (WV / Endkunde / Handpreis, sonst Endkunde), Projektrabatt ja/nein, Alternativpositionen ja/nein (Standard nein), Live-Summe; Preise je Position auf 0,25 (`quoteConvertPrice()`). Handpreise aus „↗“ enthalten den damaligen Rabatt und werden nicht ein zweites Mal rabattiert; passen sie nicht mehr zum aktuellen Preis, werden sie unverändert übernommen (Hinweis). Projekte haben kein Rabattfeld.
-- **Bekannte Einschränkung (bestehend, offen):** Summenleiste („VK Hand“) und Ausdruck („Angebotspreis“) ziehen bei per „↗“ übernommenen Handpreisen den Projektrabatt doppelt ab und stellen nur die Handpreise dem EK aller Positionen gegenüber. Kalkulationsliste und Variantenvergleich ignorieren `vkHand`.
+- **In Projekt umwandeln (ab v1.6.113):** Dialog mit Preisbasis (WV / Endkunde / Handpreis, sonst Endkunde), Projektrabatt ja/nein, Alternativpositionen ja/nein (Standard nein), Live-Summe; Preise je Position auf 0,25 (`quoteConvertPrice()`). Handpreise werden unverändert übernommen (ab v1.6.114). Projekte haben kein Rabattfeld.
+- **Handpreis = fester, unabhängig berechneter Endpreis (`vkHand`, ab v1.6.114); der Projektrabatt wird darauf nirgends angewendet** (Summenleiste, Ausdruck, Umwandlung). „↗ WV/End“ übernimmt den bereits rabattierten Wert als festen Preis. Positionen mit `unitEKfix` > 0 sind für „Als Artikel speichern“ gesperrt.
+- **Bekannte Einschränkung (bestehend, offen):** Summenleiste („VK Hand“) und Ausdruck („Angebotspreis“) stellen nur die Handpreise dem EK aller Positionen gegenüber (DB stimmt nur, wenn jede Position einen Handpreis hat). Kalkulationsliste und Variantenvergleich ignorieren `vkHand`.
 
 ### Anlagen — `anlagenView` (ab v1.6.63)
 - Daten aus SharePoint-Liste `DodekAnlagen` (`guidAnlagen`); `guidUVVPruefungen` und `guidUVVModule` werden ab v1.6.67 für das UVV-Prüfformular verwendet (siehe unten). `window.anlagenDatabase` (Schlüssel = SharePoint-Id), geladen von `loadAnlagenFromSharePoint()` in `initAppAfterLogin()`.
