@@ -1881,7 +1881,11 @@
 
                 <button class="nav-item" data-view="stock" onclick="showView('stock')">📦 Lager</button>
 
-                <button class="nav-item" data-view="quotes" onclick="showView('quotes')">🧮 Kalkulation</button>
+                <button class="nav-item" data-view="quotes" onclick="toggleSubnav('subnavQuotes'); showView('quotes')">🧮 Kalkulation</button>
+                <div class="subnav" id="subnavQuotes">
+                    <button class="subnav-item" data-subnav-quotes="quotes" onclick="navToQuotes('quotes')">📋 Kalkulationen</button>
+                    <button class="subnav-item" data-subnav-quotes="basiskalkulation" onclick="navToQuotes('basiskalkulation')">🧱 Basiskalkulationen</button>
+                </div>
 
                 <!-- Kontakte mit Subnav Kunden/Lieferanten -->
                 <button class="nav-item" data-view="contacts" onclick="toggleSubnav('subnavContacts'); showView('contacts')">👥 Kontakte</button>
@@ -2638,6 +2642,21 @@
             <div id="articleGrid" class="article-grid"></div>
         </div>
         
+        <!-- BASISKALKULATIONEN VIEW -->
+        <div id="basiskalkulationView" class="view">
+            <h2 style="margin-bottom: 20px;">🧱 Basiskalkulationen</h2>
+            <div class="positions-section">
+                <div class="form-group" style="max-width:420px;margin-bottom:10px;">
+                    <label>Baustein</label>
+                    <select id="basisBaustein" style="width:100%;">
+                        <option value="rohrleitung">Rohrleitung: Lieferung und Montage</option>
+                    </select>
+                </div>
+                <div id="basisStand" style="font-size:13px;color:#b45309;font-weight:600;"></div>
+            </div>
+            <div id="basisContent"></div>
+        </div>
+
         <!-- CONTACTS VIEW -->
         <div id="contactsView" class="view">
             <div style="background: white; padding: 20px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px;">
@@ -3544,6 +3563,7 @@ function applyPermissions() {
             guidAnlagen:       'E7192882-A021-4BD4-86C5-F387B053D134',
             guidUVVPruefungen: '201B460E-3768-4401-A2F0-D1CD2A9BEB6E',
             guidUVVModule:     'DE98FE5E-7A10-4E5E-80A1-9BEC4F88D527',
+            guidBasiskalkulation: 'FE6FCD09-3A0F-4FFD-A7E4-60F505E6F355',
             stundennachweiseListId: '0D7899B5-DB5F-442A-BC47-DC7BF25B64B2',
             stundenZeilenListId: '148036A9-C530-47A0-AE30-3A15FE4EC9C9',
             mzBestellungenListId: '9BFCD8E2-F19F-4030-9B98-CC65F8250338'
@@ -3665,6 +3685,12 @@ function applyPermissions() {
             document.querySelectorAll('[data-subnav-tool]').forEach(b => {
                 b.classList.toggle('nav-active', b.dataset.subnavTool === tool);
             });
+            if (document.body.classList.contains('sidebar-unpinned')) closeSidebar();
+        }
+
+        function navToQuotes(view) {
+            openSubnav('subnavQuotes');
+            if (typeof showView === 'function') showView(view);
             if (document.body.classList.contains('sidebar-unpinned')) closeSidebar();
         }
 
@@ -7473,7 +7499,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.107';
+        const APP_VERSION = 'v1.6.108';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -8479,10 +8505,14 @@ function applyPermissions() {
             if (backBtn) backBtn.style.display = 'none';
 
             // Aktiven Menüpunkt hervorheben (Sidebar + legacy view-selector)
+            const navView = viewName === 'basiskalkulation' ? 'quotes' : viewName; // Unterpunkt von "Kalkulation"
+            document.querySelectorAll('[data-subnav-quotes]').forEach(b => {
+                b.classList.toggle('nav-active', b.dataset.subnavQuotes === viewName);
+            });
             document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
-                btn.classList.toggle('nav-active', btn.dataset.view === viewName);
+                btn.classList.toggle('nav-active', btn.dataset.view === navView);
                 btn.classList.toggle('nav-active-parent',
-                    btn.dataset.view === viewName &&
+                    btn.dataset.view === navView &&
                     document.querySelector(`[data-subnav-tasks], [data-subnav-contacts], [data-subnav-tool]`) !== null);
             });
             document.querySelectorAll('.view-selector button[data-view]').forEach(btn => {
@@ -8538,6 +8568,11 @@ function applyPermissions() {
                 document.getElementById('editorButton').style.display = 'none';
                 renderQuoteList();
                 updateQuoteArticleSelect();
+            } else if (viewName === 'basiskalkulation') {
+                document.getElementById('basiskalkulationView').classList.add('active');
+                document.getElementById('editorButton').style.display = 'none';
+                loadBasiskalkulation();
+                window.scrollTo({ top: 0, behavior: 'instant' });
             } else if (viewName === 'contacts') {
                 document.getElementById('contactsView').classList.add('active');
                 document.getElementById('editorButton').style.display = 'none';
@@ -12747,6 +12782,254 @@ function applyPermissions() {
             setTimeout(() => { titleEl.focus(); titleEl.select(); }, 50);
         }
         window.openQuoteCopyDialog = openQuoteCopyDialog;
+
+        // ========== BASISKALKULATIONEN (Liste DodekBasiskalkulation) ==========
+        // Preise und Parameter kommen ausschließlich aus BasisData; es gibt keine Standardwerte im Code.
+
+        let basisData = null;          // geprüfter Inhalt von BasisData
+        let basisLoadSeq = 0;          // verwirft veraltete Antworten bei mehrfachem Öffnen
+        const basisOpenRows = new Set(); // aufgeklappte Nennweiten
+
+        const basisItemsUrl = () => `${SP_CONFIG.siteUrl}/_api/web/lists(guid'${SP_CONFIG.guidBasiskalkulation}')/items`;
+        const basisCanImport = () => window.currentUserRole === 'admin' || window.currentUserRole === 'editor';
+        const basisPct = v => v === null ? '—' : v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+        const basisNum = v => v.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+        const basisEur = v => v === null ? '—' : formatCurrency(v);
+        const basisMarge = (vk, ek) => (ek === null || !(vk > 0)) ? null : (vk - ek) / vk * 100;
+        const basisRound = v => Math.round(v + 1e-9); // kaufmännisch wie Excel, ohne Gleitkomma-Rest
+
+        // Liefert eine Liste von Fehlern; leer = Daten sind verwendbar
+        function basisValidate(d) {
+            const err = [];
+            const num = v => typeof v === 'number' && isFinite(v) && v >= 0;
+            if (!d || typeof d !== 'object') return ['Kein JSON-Objekt'];
+            if (d.schemaVersion !== 1) err.push('schemaVersion muss 1 sein');
+            if (d.typ !== 'rohrleitung') err.push('typ muss "rohrleitung" sein');
+            if (typeof d.preisstand !== 'string' || !d.preisstand.trim()) err.push('preisstand fehlt');
+            const p = d.parameter || {};
+            ['rabatt', 'aufschlagEK', 'befestigungProzent', 'kolonnensatzProStunde', 'satzLaengeM'].forEach(k => {
+                if (!num(p[k])) err.push(`parameter.${k} ist keine Zahl`);
+            });
+            if (num(p.satzLaengeM) && p.satzLaengeM <= 0) err.push('parameter.satzLaengeM muss größer 0 sein');
+            if (num(p.rabatt) && p.rabatt > 1) err.push('parameter.rabatt muss zwischen 0 und 1 liegen');
+            ['bogen', 'abzweig', 'nippel'].forEach(k => {
+                if (!num((p.formteileProSatz || {})[k])) err.push(`parameter.formteileProSatz.${k} ist keine Zahl`);
+            });
+            if (!Array.isArray(d.nennweiten) || d.nennweiten.length === 0) err.push('nennweiten fehlt oder ist leer');
+            if (d.festpreise !== undefined && !Array.isArray(d.festpreise)) err.push('festpreise ist keine Liste');
+            const seen = new Set();
+            const checkRow = (n, fields, list) => {
+                if (!n || !num(n.dn) || n.dn <= 0) { err.push(`${list}: Eintrag ohne gültige dn`); return; }
+                if (seen.has(n.dn)) err.push(`DN ${n.dn} kommt mehrfach vor`);
+                seen.add(n.dn);
+                fields.forEach(f => { if (!num(n[f])) err.push(`DN ${n.dn}: ${f} ist keine Zahl`); });
+            };
+            (Array.isArray(d.nennweiten) ? d.nennweiten : []).forEach(n => {
+                checkRow(n, ['rohrLP', 'bogenLP', 'abzweigLP', 'nippelLP', 'lohnProM'], 'nennweiten');
+                ['vkProM', 'minProM'].forEach(f => { if (n && n[f] != null && !num(n[f])) err.push(`DN ${n.dn}: ${f} ist keine Zahl`); });
+            });
+            (Array.isArray(d.festpreise) ? d.festpreise : []).forEach(n => checkRow(n, ['vkProM'], 'festpreise'));
+            return err;
+        }
+
+        // Herleitung eines Satzes (satzLaengeM) und daraus die Werte je Meter
+        function basisRowCalc(n, p) {
+            const L = p.satzLaengeM;
+            const f = p.formteileProSatz;
+            const parts = [
+                { name: 'Rohr', menge: L, einheit: 'm', lp: n.rohrLP },
+                { name: 'Bogen 90°', menge: f.bogen, einheit: 'Stk', lp: n.bogenLP },
+                { name: 'Abzweig', menge: f.abzweig, einheit: 'Stk', lp: n.abzweigLP },
+                { name: 'Nippel', menge: f.nippel, einheit: 'Stk', lp: n.nippelLP }
+            ].map(t => {
+                const ek = t.menge * t.lp * (1 - p.rabatt);
+                return { ...t, ek, vk: basisRound(ek * (1 + p.aufschlagEK)) };
+            });
+            const matEK = parts.reduce((s, t) => s + t.ek, 0);
+            const matVK = parts.reduce((s, t) => s + t.vk, 0);
+            const lohn = L * n.lohnProM;                     // ohne Aufschlag: EK = VK
+            const befestigung = matVK * p.befestigungProzent; // ohne EK
+            const sumEK = matEK + lohn;
+            const sumVK = matVK + lohn + befestigung;
+            const vkExakt = sumVK / L;
+            const vkGerechnet = basisRound(vkExakt);
+            const ausTabelle = n.vkProM != null;             // Excel-Wert ist verbindlich
+            return {
+                dn: n.dn, fest: false, L, parts, lohn, befestigung, sumEK, sumVK, vkExakt, vkGerechnet, ausTabelle,
+                lohnProM: n.lohnProM, minProM: n.minProM,
+                vk: ausTabelle ? n.vkProM : vkGerechnet,
+                ek: sumEK / L
+            };
+        }
+
+        // Alle Nennweiten und Festpreise aus den Daten, nach DN sortiert
+        function basisRows() {
+            if (!basisData) return [];
+            return basisData.nennweiten.map(n => basisRowCalc(n, basisData.parameter))
+                .concat((basisData.festpreise || []).map(n => ({ dn: n.dn, fest: true, vk: n.vkProM, ek: null })))
+                .sort((a, b) => a.dn - b.dn);
+        }
+
+        function basisMessage(text, detail, extra = '') {
+            document.getElementById('basisContent').innerHTML = `<div class="positions-section">
+                <p style="color:#dc3545;font-weight:600;">${escapeHtml(text)}</p>
+                ${detail ? `<p style="font-size:12px;color:#666;margin-top:6px;word-break:break-word;">${escapeHtml(detail)}</p>` : ''}
+                ${extra}</div>`;
+        }
+
+        async function loadBasiskalkulation() {
+            const seq = ++basisLoadSeq;
+            const notFound = 'Basiskalkulation nicht gefunden, Liste DodekBasiskalkulation prüfen';
+            basisData = null;
+            document.getElementById('basisStand').textContent = '';
+            document.getElementById('basisContent').innerHTML = '<div class="positions-section">Wird geladen …</div>';
+            try {
+                const guid = SP_CONFIG.guidBasiskalkulation;
+                const fields = await getUvvFieldTypes(guid);
+                const missing = ['Title', 'BasisData'].filter(f => !fields[f]);
+                if (missing.length) {
+                    delete uvvFieldTypesCache[guid]; // nach dem Anlegen der Spalte ohne Neuladen erneut prüfen
+                    if (seq === basisLoadSeq) basisMessage(notFound, `Spalte "${missing.join('", "')}" fehlt in der SharePoint-Liste DodekBasiskalkulation`);
+                    return;
+                }
+                const key = document.getElementById('basisBaustein').value;
+                const res = await spFetch(`${basisItemsUrl()}?$select=Id,Title,BasisData&$filter=Title eq '${key}'&$top=1`);
+                if (seq !== basisLoadSeq) return;
+                const item = (res.value || [])[0];
+                if (!item) {
+                    basisMessage(notFound, `In der Liste gibt es keinen Eintrag "${key}".`, basisCanImport()
+                        ? `<input type="file" id="basisImportFile" accept=".json,application/json" style="display:none;" onchange="importBasiskalkulation(this)">
+                           <button type="button" class="btn-success" style="margin-top:12px;" onclick="document.getElementById('basisImportFile').click()">Basiskalkulation aus JSON-Datei anlegen</button>`
+                        : '');
+                    return;
+                }
+                let d;
+                try { d = JSON.parse(item.BasisData); }
+                catch (e) { basisMessage('BasisData ist kein gültiges JSON', 'Spalte BasisData muss mehrzeiliger Nur-Text sein. ' + e.message); return; }
+                const err = basisValidate(d);
+                if (err.length) { basisMessage('BasisData ist fehlerhaft', err.join(' · ')); return; }
+                basisData = d;
+                renderBasiskalkulation();
+            } catch (e) {
+                console.error('Fehler beim Laden der Basiskalkulation:', e);
+                if (seq === basisLoadSeq) basisMessage(notFound, e.message);
+            }
+        }
+
+        // Legt den ersten Eintrag aus der JSON-Datei an; ein vorhandener Eintrag wird nie überschrieben
+        async function importBasiskalkulation(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file || !basisCanImport()) return;
+            let d;
+            try { d = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
+            catch (e) { showMessage('Datei ist kein gültiges JSON: ' + e.message, 'error'); return; }
+            const err = basisValidate(d);
+            if (err.length) { showMessage('Nichts gespeichert. ' + err.slice(0, 5).join(' · '), 'error'); return; }
+            if (window._basisImporting) return;
+            window._basisImporting = true;
+            try {
+                const res = await spFetch(`${basisItemsUrl()}?$select=Id&$filter=Title eq '${d.typ}'&$top=1`);
+                if ((res.value || []).length) {
+                    showMessage('Eintrag existiert bereits, nichts überschrieben', 'error');
+                } else {
+                    await spFetch(basisItemsUrl(), { method: 'POST', body: JSON.stringify({ Title: d.typ, BasisData: JSON.stringify(d) }) });
+                    showMessage('Basiskalkulation angelegt', 'success');
+                }
+                await loadBasiskalkulation();
+            } catch (e) {
+                showMessage('Fehler beim Anlegen: ' + e.message, 'error');
+            } finally {
+                window._basisImporting = false;
+            }
+        }
+        window.importBasiskalkulation = importBasiskalkulation;
+
+        // Aufgeklappte Herleitung einer Nennweite
+        function basisDetailHtml(r) {
+            const line = (name, menge, lp, ek, vk) => `<tr><td>${name}</td><td class="number-cell">${menge}</td><td class="number-cell">${lp}</td><td class="number-cell">${ek}</td><td class="number-cell">${vk}</td></tr>`;
+            const diff = r.ausTabelle ? r.vk - r.vkGerechnet : 0;
+            return `<div style="max-width:720px;">
+                <table style="font-size:12px;">
+                    <thead><tr><th>Bestandteil (Satz für ${basisNum(r.L)} m)</th><th class="number-cell">Menge</th><th class="number-cell">Listenpreis</th><th class="number-cell">EK</th><th class="number-cell">VK</th></tr></thead>
+                    <tbody>
+                        ${r.parts.map(t => line(t.name, `${basisNum(t.menge)} ${t.einheit}`, formatCurrency(t.lp), formatCurrency(t.ek), formatCurrency(t.vk))).join('')}
+                        ${line(`Lohn (${formatCurrency(r.lohnProM)}/m${r.minProM != null ? `, ${basisNum(r.minProM)} min/m` : ''})`, `${basisNum(r.L)} m`, '', formatCurrency(r.lohn), formatCurrency(r.lohn))}
+                        ${line(`Befestigung (${basisNum(basisData.parameter.befestigungProzent * 100)} % vom Material-VK)`, '', '', formatCurrency(0), formatCurrency(r.befestigung))}
+                        ${line('<strong>Summe Satz</strong>', '', '', `<strong>${formatCurrency(r.sumEK)}</strong>`, `<strong>${formatCurrency(r.sumVK)}</strong>`)}
+                        ${line('<strong>je Meter</strong>', '', '', `<strong>${formatCurrency(r.ek)}</strong>`, `<strong>${formatCurrency(r.vkExakt)}</strong>`)}
+                    </tbody>
+                </table>
+                <div style="font-size:12px;margin-top:6px;">Gerechnet (auf ganze Euro): <strong>${formatCurrency(r.vkGerechnet)}</strong> ·
+                    ${r.ausTabelle
+                        ? `Tabellenwert: <strong>${formatCurrency(r.vk)}</strong> · Abweichung: <strong style="color:${diff ? '#b45309' : '#28a745'};">${diff > 0 ? '+' : ''}${formatCurrency(diff)}</strong>`
+                        : 'Kein Tabellenwert hinterlegt, es gilt der gerechnete Preis.'}</div>
+            </div>`;
+        }
+
+        function renderBasisTable() {
+            const tbody = document.getElementById('basisTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = basisRows().map(r => {
+                const open = !r.fest && basisOpenRows.has(r.dn);
+                return `<tr ${r.fest ? '' : `style="cursor:pointer;" onclick="toggleBasisRow(${r.dn})"`}>
+                    <td><span style="display:inline-block;width:16px;color:#888;">${r.fest ? '' : (open ? '▼' : '▶')}</span><strong>DN ${r.dn}</strong></td>
+                    <td class="number-cell"><strong>${formatCurrency(r.vk)}</strong>${r.fest ? ' <span style="font-size:11px;color:#888;">Festpreis</span>' : (r.ausTabelle ? '' : ' <span style="font-size:11px;color:#b45309;">gerechnet</span>')}</td>
+                    <td class="number-cell">${basisEur(r.ek)}</td>
+                    <td class="number-cell">${basisPct(basisMarge(r.vk, r.ek))}</td>
+                </tr>${open ? `<tr><td colspan="4" style="background:#f8fafc;">${basisDetailHtml(r)}</td></tr>` : ''}`;
+            }).join('');
+        }
+
+        function toggleBasisRow(dn) {
+            if (basisOpenRows.has(dn)) basisOpenRows.delete(dn); else basisOpenRows.add(dn);
+            renderBasisTable();
+        }
+        window.toggleBasisRow = toggleBasisRow;
+
+        function updateBasisRechner() {
+            const out = document.getElementById('basisResult');
+            if (!out) return;
+            const dn = Number(document.getElementById('basisDn').value);
+            const raw = document.getElementById('basisLength').value.trim();
+            const len = Number(raw.replace(',', '.'));
+            const r = basisRows().find(x => x.dn === dn);
+            if (!r || !raw) { out.innerHTML = '<span style="color:#999;">Länge eingeben.</span>'; return; }
+            if (!isFinite(len) || len <= 0) { out.innerHTML = '<span style="color:#dc3545;">Länge muss eine Zahl größer 0 sein.</span>'; return; }
+            const vk = r.vk * len;
+            const ek = r.ek === null ? null : r.ek * len;
+            const tile = (label, value) => `<div style="min-width:140px;"><div style="font-size:12px;color:#666;">${label}</div><div style="font-size:20px;font-weight:700;">${value}</div></div>`;
+            out.innerHTML = tile('VK gesamt', formatCurrency(vk)) + tile('EK gesamt', basisEur(ek)) + tile('Marge (auf VK)', basisPct(basisMarge(vk, ek)));
+        }
+        window.updateBasisRechner = updateBasisRechner;
+
+        function renderBasiskalkulation() {
+            document.getElementById('basisStand').textContent = `Listenpreise Stand ${basisData.preisstand}, vor Verwendung prüfen`;
+            document.getElementById('basisContent').innerHTML = `
+                <div class="positions-section">
+                    <div class="section-header"><h3>Rechner</h3></div>
+                    <div style="display:flex;gap:15px;flex-wrap:wrap;align-items:flex-end;margin-bottom:15px;">
+                        <div><label>Nennweite</label><br>
+                            <select id="basisDn" onchange="updateBasisRechner()" style="padding:7px 10px;">
+                                ${basisRows().map(r => `<option value="${r.dn}">DN ${r.dn}</option>`).join('')}
+                            </select></div>
+                        <div><label>Länge (m)</label><br>
+                            <input type="text" id="basisLength" inputmode="decimal" oninput="updateBasisRechner()" placeholder="z. B. 25" style="padding:7px 10px;width:120px;text-align:right;"></div>
+                    </div>
+                    <div id="basisResult" style="display:flex;gap:30px;flex-wrap:wrap;"></div>
+                </div>
+                <div class="positions-section">
+                    <div class="section-header"><h3>Preistabelle (je Meter montiert)</h3></div>
+                    <div class="positions-table-wrapper">
+                        <table>
+                            <thead><tr><th>Nennweite</th><th class="number-cell">VK je m</th><th class="number-cell">EK je m</th><th class="number-cell">Marge (auf VK)</th></tr></thead>
+                            <tbody id="basisTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>`;
+            renderBasisTable();
+            updateBasisRechner();
+        }
 
         function saveQuotePositionAsArticle(index) {
             const pos = window.currentQuote.positions[index];

@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.107 |
+| `Projektuebersicht_APP.html` | v1.6.108 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -61,7 +61,8 @@ const SP_CONFIG = {
     guidContacts: '3D2F7AE7-A6DE-4F84-A1EB-6FC7DDDDB70F',
     guidAnlagen:       'E7192882-A021-4BD4-86C5-F387B053D134',
     guidUVVPruefungen: '201B460E-3768-4401-A2F0-D1CD2A9BEB6E',
-    guidUVVModule:     'DE98FE5E-7A10-4E5E-80A1-9BEC4F88D527'
+    guidUVVModule:     'DE98FE5E-7A10-4E5E-80A1-9BEC4F88D527',
+    guidBasiskalkulation: 'FE6FCD09-3A0F-4FFD-A7E4-60F505E6F355'
 };
 ```
 
@@ -117,7 +118,7 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 - Sidebar-Drawer im unpinned-Modus: `position: fixed; top: 60px` (unterhalb des App-Headers)
 - Subnav-Accordions: `.subnav` / `.subnav.subnav-open` per `toggleSubnav(id)`
 - Globale Sidebar-Funktionen: `togglePin()`, `toggleSidebar()`, `closeSidebar()`, `toggleSubnav()`, `openSubnav()`, `navToContactType()`, `navToTasksMember()`, `navToTool()`, `navToDashboardYear()`
-- Einträge: „📊 Dashboard“ (`data-view="dashboardKpi"`, kein Subnav), „📋 Projektübersicht“ (`data-view="dashboard"`, Subnav mit Jahren), Statistiken, Aufgaben (Subnav), Lager, Kalkulation, Kontakte (Subnav), Artikelstamm, Tools (Subnav)
+- Einträge: „📊 Dashboard“ (`data-view="dashboardKpi"`, kein Subnav), „📋 Projektübersicht“ (`data-view="dashboard"`, Subnav mit Jahren), Statistiken, Aufgaben (Subnav), Lager, Kalkulation (Subnav: Kalkulationen, Basiskalkulationen), Kontakte (Subnav), Artikelstamm, Tools (Subnav)
 - **`showView()` darf Subnav-Accordions nicht öffnen** (kein `openSubnav()` in `showView()`). Geöffnet wird nur per `toggleSubnav()` (Klick auf den Hauptpunkt) und in den `navTo…()`-Funktionen. Sonst lässt sich die Unterstruktur nicht mehr zuklappen.
 
 ### Navigation / Views (Stand v1.6.57)
@@ -159,6 +160,12 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 - **Artikelnummer an der Position (ab v1.6.106):** optionaler Key `articleId` (String) an Positionen; gesetzt beim Hinzufügen aus dem Stamm (`addQuotePosition()` über `selectedId`, Dropdown und Suchdialog), im Editor über der Beschreibung von Hand änderbar (`updateQuotePosition(i, 'articleId', v)`, getrimmt), im Druck klein und grau über der Beschreibung. Titelzeilen haben kein Feld; Vergleichsmodal, „In Projekt umwandeln“ und „Als Artikel speichern“ ignorieren den Key; keine Nachpflege bestehender Positionen.
 - **Kalkulation kopieren (ab v1.6.107):** „⧉ Kopieren“ in der Liste und im Editor (`openQuoteCopyDialog(id)`, ohne `id` = geöffnete Kalkulation mit ungespeicherten Änderungen; gearbeitet wird auf einer tiefen Kopie, das Original bleibt unverändert). Dialog mit Bezeichnung (`… (Kopie)`) und Kunde; Kopie 1:1 inkl. aller Varianten, `articleId` und `_vkHandSource`, neu: `id`, Bezeichnung, Kunde, Datum (heute) und Positions-IDs (`qpos_/qtitle_<Zeit>_<n>`). `createQuoteCopy()` legt per `saveQuoteToSharePoint()` (POST) einen neuen Eintrag an und trägt die Kopie erst nach Erfolg in `quoteDatabase` ein, danach öffnet sie per `openExistingQuote()`. Keine Rollenprüfung (die Kalkulation ist für Reader insgesamt nicht gesperrt).
 
+
+### Basiskalkulationen — `basiskalkulationView` (ab v1.6.108)
+- Wiederverwendbare Rechenvorlagen, je Baustein ein Eintrag der Liste `DodekBasiskalkulation` (`guidBasiskalkulation`; `Title` = Schlüssel, `BasisData` = mehrzeiliger Nur-Text mit JSON, `schemaVersion: 1`). Erster Baustein: `rohrleitung` (Wickelfalzrohr, Lieferung und Montage). **Preise und Parameter stehen nur in der Liste, im Code gibt es keine Standardwerte.**
+- `loadBasiskalkulation()` liest bei jedem Öffnen neu (Spaltenprüfung `Title`/`BasisData`, `basisValidate()`). Fehlt nur der Eintrag, können admin/editor ihn aus einer JSON-Datei anlegen (`importBasiskalkulation()`); ein vorhandener Eintrag wird nie überschrieben. Bearbeiten in der App gibt es noch nicht (Werte in SharePoint pflegen).
+- Nennweiten sind Daten: Tabelle, Rechner und Herleitung entstehen aus `nennweiten` und `festpreise`, sortiert nach DN. `vkProM` (Excel-Wert) ist verbindlich; fehlt er, gilt der gerechnete Preis (Kennzeichen „gerechnet“).
+- Rechnung je Satz (`basisRowCalc()`): Material-EK = Menge × Listenpreis × (1 − Rabatt), Material-VK je Zeile = EK × (1 + Aufschlag) auf ganze Euro, Lohn = Satzlänge × `lohnProM` (EK = VK), Befestigung = Anteil vom Material-VK (EK 0). `kolonnensatzProStunde` und `minProM` sind nur Information. Marge = (VK − EK) / VK.
 
 ### Anlagen — `anlagenView` (ab v1.6.63)
 - Daten aus SharePoint-Liste `DodekAnlagen` (`guidAnlagen`); `guidUVVPruefungen` und `guidUVVModule` werden ab v1.6.67 für das UVV-Prüfformular verwendet (siehe unten). `window.anlagenDatabase` (Schlüssel = SharePoint-Id), geladen von `loadAnlagenFromSharePoint()` in `initAppAfterLogin()`.
@@ -243,6 +250,7 @@ print(f'Endtiefe: {depth}')
 | `tasksView` | Aufgabenverwaltung nach Mitglied |
 | `stockView` | Lagerverwaltung |
 | `quotesView` | Kalkulation (BOM, VK/EK-Positionen) |
+| `basiskalkulationView` | Basiskalkulationen (Unterpunkt von Kalkulation; ab v1.6.108) |
 | `contactsView` | Kunden & Lieferanten |
 | `articlesView` | Artikelstamm |
 | `anlagenView` | Anlagen (Liste, Detail, Neuanlage; ab v1.6.63) |

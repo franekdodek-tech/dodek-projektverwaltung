@@ -10,7 +10,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.107 |
+| `Projektuebersicht_APP.html` | v1.6.108 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -45,6 +45,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 - Projekt abschließen
 
 ### 🧮 Kalkulation
+- Basiskalkulationen (ab v1.6.108): Unterpunkt mit Preis je Meter montiert für Wickelfalzrohr (Preistabelle mit Herleitung, Längenrechner); Werte aus der Liste `DodekBasiskalkulation`, erster Eintrag per JSON-Import
 - Positionen aus Artikelstamm oder manuell, BOM klappbar
 - Faktoren: Wiederverkauf (WV) und Endkunde (End)
 - EP und GP pro Position, Projektrabatt
@@ -95,6 +96,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 | DodekArtikel | Artikelstamm |
 | DodekLager | Lagerbestand |
 | DodekVorkalkulation | Kalkulationen |
+| DodekBasiskalkulation | Basiskalkulationen (Rechenvorlagen) |
 | DodekEinstellungen | App-Einstellungen |
 | DodekSpedition | Speditionsaufträge |
 | DodekBestellungen | Filter/Ventilator-Bestellungen |
