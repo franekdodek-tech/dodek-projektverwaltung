@@ -10,7 +10,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.111 |
+| `Projektuebersicht_APP.html` | v1.6.112 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -45,7 +45,7 @@ Operatives Steuerungssystem für Dodek GmbH & Co. KG — Projekte, Einkauf, Kalk
 - Projekt abschließen
 
 ### 🧮 Kalkulation
-- Basiskalkulationen (ab v1.6.108): Unterpunkt mit Preis je Meter montiert für Wickelfalzrohr (Preistabelle mit Herleitung, Längenrechner); Werte aus der Liste `DodekBasiskalkulation`, erster Eintrag per JSON-Import; Preise und Parameter in der App bearbeitbar (ab v1.6.109, Admin/Editor); getrennte Preise für Wiederverkäufer und Endkunde mit den Standardfaktoren aus den Einstellungen (nur auf Material) und Artikelnummer je Nennweite (ab v1.6.110); einstellbar, für wie viele Meter der Rohr-Listenpreis gilt (ab v1.6.111)
+- Basiskalkulationen (ab v1.6.108): Unterpunkt mit Preis je Meter montiert für Wickelfalzrohr (Preistabelle mit Herleitung, Längenrechner); Werte aus der Liste `DodekBasiskalkulation`, erster Eintrag per JSON-Import; Preise und Parameter in der App bearbeitbar (ab v1.6.109, Admin/Editor); getrennte Preise für Wiederverkäufer und Endkunde mit den Standardfaktoren aus den Einstellungen (nur auf Material) und Artikelnummer je Nennweite (ab v1.6.110); einstellbar, für wie viele Meter der Rohr-Listenpreis gilt (ab v1.6.111); Übernahme in eine Kalkulation als zwei Positionen Material und Montage (ab v1.6.112)
 - Positionen aus Artikelstamm oder manuell, BOM klappbar
 - Faktoren: Wiederverkauf (WV) und Endkunde (End)
 - EP und GP pro Position, Projektrabatt

@@ -7502,7 +7502,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.111';
+        const APP_VERSION = 'v1.6.112';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -11575,6 +11575,9 @@ function applyPermissions() {
         }
 
         // Summen einer Variante (VK je Position gerundet, dann addiert — wie quoteSummary); Abschnitte ab Titel-Position
+        // Positionsfeld noFactor (z. B. Montage aus der Basiskalkulation): VK WV = VK End = EK, ohne Kalkulationsfaktor
+        function quoteFactorFor(p, factor) { return p.noFactor ? 1 : factor; }
+
         function quoteVariantTotals(v) {
             const rf = v.factorReseller || 1.30;
             const ef = v.factorEndcustomer || 1.60;
@@ -11586,8 +11589,8 @@ function applyPermissions() {
                 if (isQuoteTitle(p)) { cur = { title: (p.description || '').trim(), vkWV: 0, vkEnd: 0, count: 0 }; sections.push(cur); return; }
                 if (!isQuoteIncluded(p)) return; // nicht einbezogene Positionen zählen nicht mit
                 const pek = p.totalEK || 0;
-                const w = roundToQuarter(pek * rf * df);
-                const e = roundToQuarter(pek * ef * df);
+                const w = roundToQuarter(pek * quoteFactorFor(p, rf) * df);
+                const e = roundToQuarter(pek * quoteFactorFor(p, ef) * df);
                 ek += pek; vkWV += w; vkEnd += e;
                 if (cur) { cur.vkWV += w; cur.vkEnd += e; cur.count++; }
             });
@@ -11876,8 +11879,8 @@ function applyPermissions() {
                 }
                 if (!pos.bom) pos.bom = [];
                 const hasBOM = pos.bom.length > 0;
-                const vkReseller    = pos.totalEK * reseller * discountFactor;
-                const vkEndcustomer = pos.totalEK * endcustomer * discountFactor;
+                const vkReseller    = pos.totalEK * quoteFactorFor(pos, reseller) * discountFactor;
+                const vkEndcustomer = pos.totalEK * quoteFactorFor(pos, endcustomer) * discountFactor;
                 const qty           = pos.quantity || 1;
                 const ekPerUnit     = pos.totalEK / qty;
                 const vkRPerUnit    = vkReseller / qty;
@@ -11982,6 +11985,7 @@ function applyPermissions() {
                         <input type="text" value="${escapeHtml(pos.articleId || '')}"
                                onchange="updateQuotePosition(${index}, 'articleId', this.value)"
                                style="width:100%;min-width:200px;font-size:12px;padding:3px 6px;margin-bottom:6px;">
+                        ${pos.noFactor ? '<div style="font-size:11px;color:#b45309;font-weight:600;margin-bottom:6px;" title="VK WV und VK End entsprechen dem EK, die Kalkulationsfaktoren wirken hier nicht">ohne Faktor (VK = EK)</div>' : ''}
                         <div style="font-size:10px;color:#999;margin-bottom:2px;">Beschreibung</div>
                         <textarea class="auto-grow" oninput="autoGrow(this)" onfocus="autoGrow(this)"
                                onchange="updateQuotePosition(${index}, 'description', this.value)"
@@ -12074,8 +12078,8 @@ function applyPermissions() {
 
             const totalEK          = positions.reduce((s, p) => s + p.totalEK, 0);
             // Gerundete Summen: pro Position runden, dann addieren (konsistent mit Tabellenzeilen)
-            const totalVKReseller   = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * reseller * discountFactor), 0);
-            const totalVKEndcust    = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * endcustomer * discountFactor), 0);
+            const totalVKReseller   = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * quoteFactorFor(p, reseller) * discountFactor), 0);
+            const totalVKEndcust    = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * quoteFactorFor(p, endcustomer) * discountFactor), 0);
             const dbReseller        = totalVKReseller - totalEK;
             const dbEndcust         = totalVKEndcust - totalEK;
             const dbPctReseller     = totalEK > 0 ? (dbReseller / totalVKReseller * 100) : 0;
@@ -12092,7 +12096,7 @@ function applyPermissions() {
                     <div style="font-size:20px;font-weight:700;color:${color};">${formatCurrency(net)}</div>
                     <div style="font-size:12px;color:#666;">DB: ${formatCurrency(dbNet)} (${dbPctNet.toFixed(1)}%)</div>`;
                 }
-                const list = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * factor), 0);
+                const list = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * quoteFactorFor(p, factor)), 0);
                 const dbList = list - totalEK;
                 const dbPctList = list > 0 ? (dbList / list * 100) : 0;
                 return `<div style="font-size:12px;color:#666;margin-bottom:4px;">${label}</div>
@@ -12148,8 +12152,8 @@ function applyPermissions() {
                 const discount = av.discount || 0;
                 const discountFactor = 1 - (discount / 100);
                 const totalEK = (av.positions || []).reduce((s, p) => s + (p.totalEK || 0), 0);
-                const vkR = totalEK * r * discountFactor;
-                const vkE = totalEK * e * discountFactor;
+                const vkR = (av.positions || []).reduce((s, p) => s + (p.totalEK || 0) * quoteFactorFor(p, r), 0) * discountFactor;
+                const vkE = (av.positions || []).reduce((s, p) => s + (p.totalEK || 0) * quoteFactorFor(p, e), 0) * discountFactor;
                 return `
                 <tr style="cursor:pointer;" onclick="openExistingQuote('${q.id}')">
                     <td><strong>${q.title || '—'}</strong></td>
@@ -12249,8 +12253,8 @@ function applyPermissions() {
                 id: `sales_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
                 description: pos.description,
                 quantity: pos.quantity,
-                unitPrice: pos.totalEK * endcustomer / (pos.quantity || 1),
-                totalPrice: pos.totalEK * endcustomer,
+                unitPrice: pos.totalEK * quoteFactorFor(pos, endcustomer) / (pos.quantity || 1),
+                totalPrice: pos.totalEK * quoteFactorFor(pos, endcustomer),
                 type: 'material'
             }));
 
@@ -12335,8 +12339,8 @@ function applyPermissions() {
 
             // Gerundete Summen: pro Position runden, dann addieren (konsistent mit UI)
             const totalEK    = positions.reduce((s, p) => s + p.totalEK, 0);
-            const totalVKR   = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * reseller * discountFactor), 0);
-            const totalVKE   = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * endcustomer * discountFactor), 0);
+            const totalVKR   = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * quoteFactorFor(p, reseller) * discountFactor), 0);
+            const totalVKE   = positions.reduce((s, p) => s + roundToQuarter(p.totalEK * quoteFactorFor(p, endcustomer) * discountFactor), 0);
             const dbR = totalVKR - totalEK;
             const dbE = totalVKE - totalEK;
 
@@ -12407,8 +12411,8 @@ function applyPermissions() {
                                 const altClass = isQuoteIncluded(pos) ? '' : ' pos-alt';
                                 const hasBOM = pos.bom && pos.bom.length > 0;
                                 const qty = pos.quantity || 1;
-                                const vkR = roundToQuarter(pos.totalEK * reseller * discountFactor);
-                                const vkE = roundToQuarter(pos.totalEK * endcustomer * discountFactor);
+                                const vkR = roundToQuarter(pos.totalEK * quoteFactorFor(pos, reseller) * discountFactor);
+                                const vkE = roundToQuarter(pos.totalEK * quoteFactorFor(pos, endcustomer) * discountFactor);
                                 const ekUnit = pos.totalEK / qty;
                                 const vkRUnit = roundToQuarter(vkR / qty);
                                 const vkEUnit = roundToQuarter(vkE / qty);
@@ -13033,7 +13037,8 @@ function applyPermissions() {
                     <td class="number-cell"><strong>${formatCurrency(r.end)}</strong></td>
                     <td class="number-cell">${basisPct(basisMarge(r.wv, r.ek))}</td>
                     <td class="number-cell">${basisPct(basisMarge(r.end, r.ek))}</td>
-                </tr>${open ? `<tr><td colspan="7" style="background:#f8fafc;">${basisDetailHtml(r)}</td></tr>` : ''}`;
+                    <td><button type="button" class="btn-secondary btn-small" title="In Kalkulation übernehmen" onclick="event.stopPropagation(); openBasisTake(${r.dn})">+</button></td>
+                </tr>${open ? `<tr><td colspan="8" style="background:#f8fafc;">${basisDetailHtml(r)}</td></tr>` : ''}`;
             }).join('');
         }
 
@@ -13056,9 +13061,88 @@ function applyPermissions() {
             if (r.fest) { out.innerHTML = tile('VK gesamt (Festpreis)', formatCurrency(r.vk * len)); return; }
             const ek = r.ek * len, wv = r.wv * len, end = r.end * len;
             out.innerHTML = tile('VK WV gesamt', formatCurrency(wv)) + tile('VK Endkunde gesamt', formatCurrency(end))
-                + tile('EK gesamt', formatCurrency(ek)) + tile('Marge WV', basisPct(basisMarge(wv, ek))) + tile('Marge Endkunde', basisPct(basisMarge(end, ek)));
+                + tile('EK gesamt', formatCurrency(ek)) + tile('Marge WV', basisPct(basisMarge(wv, ek))) + tile('Marge Endkunde', basisPct(basisMarge(end, ek)))
+                + `<div style="flex-basis:100%;"><button type="button" class="btn-success" onclick="openBasisTake(${dn})">In Kalkulation übernehmen</button></div>`;
         }
         window.updateBasisRechner = updateBasisRechner;
+
+        // Zwei Positionen je Übernahme: Material (mit Faktor) und Montage (Pauschale, ohne Faktor)
+        function basisTakePositions(r, len) {
+            const matEK = r.parts.reduce((s, t) => s + t.ek, 0) / r.L * (1 + basisData.parameter.befestigungProzent);
+            const lohn = Math.round(r.lohnProM * len * 100) / 100;
+            const stamp = Date.now();
+            const material = {
+                id: `qpos_${stamp}_1`, description: `Rohrleitung Wickelfalzrohr DN ${r.dn}, Material (inkl. Befestigung)`,
+                quantity: len, unitPrice: Math.round(matEK * 10000) / 10000, totalEK: 0, bom: [], supplier: ''
+            };
+            if (r.artikelNr) material.articleId = r.artikelNr;
+            const montage = {
+                id: `qpos_${stamp}_2`, description: `Rohrleitung DN ${r.dn}, Montage ${basisNum(len)} m`,
+                quantity: 1, unitPrice: lohn, totalEK: 0, bom: [], supplier: '', noFactor: true
+            };
+            [material, montage].forEach(recalcQuotePosition);
+            return [material, montage];
+        }
+
+        function openBasisTake(dn) {
+            const r = basisRows().find(x => x.dn === dn && !x.fest);
+            if (!r) return;
+            const current = window.currentQuote;
+            const others = Object.values(window.quoteDatabase || {})
+                .filter(q => !current || q.id !== current.id)
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            if (!current && !others.length) { showMessage('Keine Kalkulation vorhanden, bitte zuerst eine anlegen', 'error'); return; }
+            const label = q => `${q.title || '(ohne Bezeichnung)'}${q.customer ? ' — ' + q.customer : ''}`;
+            const variant = current && quoteActiveVariant(current);
+            const option = (value, text) => `<option value="${escapeHtml(String(value))}">${escapeHtml(text)}</option>`;
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+            overlay.innerHTML = `
+              <div style="background:#fff;border-radius:10px;padding:20px;width:480px;max-width:95vw;max-height:85vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+                <h3 style="margin:0 0 12px;font-size:16px;color:#1a1a2e;">DN ${r.dn} in Kalkulation übernehmen</h3>
+                <label>Länge (m)</label>
+                <input type="text" id="basisTakeLength" inputmode="decimal" style="width:120px;padding:7px 10px;text-align:right;display:block;margin-bottom:10px;">
+                <label>Kalkulation</label>
+                <select id="basisTakeTarget" style="width:100%;padding:7px 10px;">
+                    ${current
+                        ? option(current.id, `Geöffnet: ${label(current)}${variant && variant.label ? ' · ' + variant.label : ''}`)
+                        : option('', '— Kalkulation wählen —')}
+                    ${others.map(q => option(q.id, label(q))).join('')}
+                </select>
+                <p id="basisTakeSwitch" style="display:none;font-size:12px;color:#b45309;font-weight:600;margin-top:8px;">Die geöffnete Kalkulation wird geschlossen, nicht gespeicherte Änderungen daran gehen verloren.</p>
+                <p style="font-size:12px;color:#666;margin-top:10px;">Es entstehen zwei Positionen: Material und Montage. Montage ist eine Pauschale: bei geänderter Länge die Position neu aus der Basiskalkulation übernehmen.</p>
+                <p id="basisTakeError" style="font-size:13px;color:#dc3545;margin-top:8px;"></p>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+                  <button type="button" id="basisTakeCancel" class="btn-secondary">Abbrechen</button>
+                  <button type="button" id="basisTakeOk" class="btn-success">Übernehmen</button>
+                </div>
+              </div>`;
+            document.body.appendChild(overlay);
+            const q$ = sel => overlay.querySelector(sel);
+            const dnField = document.getElementById('basisDn');
+            q$('#basisTakeLength').value = dnField && Number(dnField.value) === dn ? document.getElementById('basisLength').value : '';
+            q$('#basisTakeTarget').addEventListener('change', e => {
+                q$('#basisTakeSwitch').style.display = current && e.target.value !== String(current.id) ? '' : 'none';
+            });
+            q$('#basisTakeCancel').addEventListener('click', () => overlay.remove());
+            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+            q$('#basisTakeOk').addEventListener('click', () => {
+                const len = basisParse(q$('#basisTakeLength').value);
+                if (!(len > 0)) { q$('#basisTakeError').textContent = 'Länge muss eine Zahl größer 0 sein (Komma als Dezimalzeichen).'; return; }
+                const id = q$('#basisTakeTarget').value;
+                if (!id) { q$('#basisTakeError').textContent = 'Bitte eine Kalkulation wählen.'; return; }
+                overlay.remove();
+                const keep = current && id === String(current.id); // geöffnete Kalkulation nicht neu laden
+                showView('quotes');
+                if (!keep) openExistingQuote(id);
+                if (!window.currentQuote || String(window.currentQuote.id) !== id) { showMessage('Kalkulation nicht gefunden', 'error'); return; }
+                window.currentQuote.positions.push(...basisTakePositions(r, len));
+                renderQuotePositions();
+                showMessage('2 Positionen übernommen. Noch nicht gespeichert.', 'success');
+            });
+            q$('#basisTakeLength').focus();
+        }
+        window.openBasisTake = openBasisTake;
 
         function renderBasiskalkulation() {
             document.getElementById('basisStand').textContent = `Listenpreise Stand ${basisData.preisstand}, vor Verwendung prüfen`;
@@ -13093,7 +13177,7 @@ function applyPermissions() {
                     <div class="section-header"><h3>Preistabelle (je Meter montiert)</h3></div>
                     <div class="positions-table-wrapper">
                         <table>
-                            <thead><tr><th>DN</th><th>Artikelnr.</th><th class="number-cell">EK je m</th><th class="number-cell">VK WV</th><th class="number-cell">VK Endkunde</th><th class="number-cell">Marge WV</th><th class="number-cell">Marge Endk.</th></tr></thead>
+                            <thead><tr><th>DN</th><th>Artikelnr.</th><th class="number-cell">EK je m</th><th class="number-cell">VK WV</th><th class="number-cell">VK Endkunde</th><th class="number-cell">Marge WV</th><th class="number-cell">Marge Endk.</th><th></th></tr></thead>
                             <tbody id="basisTableBody"></tbody>
                         </table>
                     </div>
@@ -13401,8 +13485,8 @@ function applyPermissions() {
             const ek = pos.unitPrice || 0;
             const factors = getQuoteFactors();
             // Listenpreise ohne Projektrabatt, gerundet auf 0,25 (roundToQuarter)
-            const priceWV  = roundToQuarter(ek * factors.reseller);
-            const priceEnd = roundToQuarter(ek * factors.endcustomer);
+            const priceWV  = roundToQuarter(ek * quoteFactorFor(pos, factors.reseller));
+            const priceEnd = roundToQuarter(ek * quoteFactorFor(pos, factors.endcustomer));
             const article = {
                 id:            artId,
                 articleId:     artId,

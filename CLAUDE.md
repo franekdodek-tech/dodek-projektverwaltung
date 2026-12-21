@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.111 |
+| `Projektuebersicht_APP.html` | v1.6.112 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -170,6 +170,9 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 - **Rohr-Listenpreis (ab v1.6.111):** optionaler Parameter `rohrLPLaengeM` („Rohr-Listenpreis gilt für … m“, größer 0; fehlt er, gilt 1 = Meterpreis, `basisRohrLen()`). Rohr-Zeile = (`satzLaengeM` ÷ `rohrLPLaengeM`) × `rohrLP`. Die Seed-Datei enthält Meterpreise ohne diesen Schlüssel.
 - **Bearbeiten (ab v1.6.109, admin/editor):** Preise und Parameter werden in der App gepflegt (`startBasisEdit()`, Entwurf als Text in `basisDraft`; Prozentwerte in der Eingabe 82 ↔ 0.82). Eingaben mit Komma; `1.250` ohne Komma wird als mehrdeutig abgelehnt. Gerechnet wird mit `lohnProM`; `minProM` × Kolonnensatz wird nur als „aus Min“ angezeigt und nicht übernommen (die Rundungsregel der Excel ist nicht einheitlich). Speichern aktualisiert den vorhandenen Eintrag mit `IF-MATCH` auf den beim Laden gelesenen ETag (`minimalmetadata`), bei 412 Meldung statt Überschreiben; unbekannte JSON-Schlüssel bleiben erhalten. Ein ungespeicherter Entwurf bleibt beim Ansichtswechsel erhalten, geht aber beim Neuladen der Seite verloren.
 - **Schema:** gelesen und importiert werden Version 1 und 2 (`parameter.aufschlagEK` und `nennweiten[].vkProM` werden ignoriert), gespeichert wird immer Version 2 ohne diese Schlüssel (`basisToV2()`).
+- **In Kalkulation übernehmen (ab v1.6.112, `openBasisTake()`, `basisTakePositions()`):** Knopf im Rechner und in der Tabelle (nicht bei Festpreisen), Ziel ist die geöffnete oder eine bestehende Kalkulation (aktive Variante). Es entstehen zwei normale Positionen: **Material** (Menge = Länge, EK je m = Material-EK × (1 + Befestigung), `articleId` = `artikelNr`, Faktoren der Kalkulation) und **Montage** (Menge 1, EK = `lohnProM` × Länge, `noFactor: true`). Kein `vkHand`. Gespeichert wird erst mit dem normalen Speichern; Preisänderungen der Basiskalkulation ändern bestehende Positionen nicht.
+- **Positionsfeld `noFactor` (ab v1.6.112):** VK WV = VK End = EK (`quoteFactorFor()`); der Projektrabatt wirkt weiterhin. Jede neue Rechnung, die `totalEK` mit einem Faktor multipliziert, muss `quoteFactorFor()` verwenden.
+- **Bekannte Einschränkung (bestehend):** „In Projekt umwandeln“, Kalkulationsliste und Variantenvergleich ignorieren `vkHand`; die Behebung gehört zum Rabatt-Bug.
 
 ### Anlagen — `anlagenView` (ab v1.6.63)
 - Daten aus SharePoint-Liste `DodekAnlagen` (`guidAnlagen`); `guidUVVPruefungen` und `guidUVVModule` werden ab v1.6.67 für das UVV-Prüfformular verwendet (siehe unten). `window.anlagenDatabase` (Schlüssel = SharePoint-Id), geladen von `loadAnlagenFromSharePoint()` in `initAppAfterLogin()`.
