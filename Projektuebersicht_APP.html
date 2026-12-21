@@ -7502,7 +7502,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.110';
+        const APP_VERSION = 'v1.6.111';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12818,6 +12818,7 @@ function applyPermissions() {
                 if (!num(p[k])) err.push(`parameter.${k} ist keine Zahl`);
             });
             if (num(p.satzLaengeM) && p.satzLaengeM <= 0) err.push('parameter.satzLaengeM muss größer 0 sein');
+            if (p.rohrLPLaengeM !== undefined && !(num(p.rohrLPLaengeM) && p.rohrLPLaengeM > 0)) err.push('parameter.rohrLPLaengeM muss eine Zahl größer 0 sein');
             if (num(p.rabatt) && p.rabatt > 1) err.push('parameter.rabatt muss zwischen 0 und 1 liegen');
             ['bogen', 'abzweig', 'nippel'].forEach(k => {
                 if (!num((p.formteileProSatz || {})[k])) err.push(`parameter.formteileProSatz.${k} ist keine Zahl`);
@@ -12872,12 +12873,16 @@ function applyPermissions() {
             return f ? `Faktoren: WV ${basisNum(f.wv)} / Endkunde ${basisNum(f.end)} (Standard aus den Einstellungen)` : '';
         };
 
+        // Länge, für die der Rohr-Listenpreis gilt; fehlt der Schlüssel, ist es der Meterpreis
+        const basisRohrLen = p => p.rohrLPLaengeM || 1;
+
         // Herleitung eines Satzes (satzLaengeM) und daraus die Werte je Meter; Faktoren nur auf das Material
         function basisRowCalc(n, p, fk) {
             const L = p.satzLaengeM;
+            const R = basisRohrLen(p);
             const f = p.formteileProSatz;
             const parts = [
-                { name: 'Rohr', menge: L, einheit: 'm', lp: n.rohrLP },
+                { name: `Rohr (LP je ${basisNum(R)} m)`, menge: L / R, einheit: R === 1 ? 'm' : `× ${basisNum(R)} m`, lp: n.rohrLP },
                 { name: 'Bogen 90°', menge: f.bogen, einheit: 'Stk', lp: n.bogenLP },
                 { name: 'Abzweig', menge: f.abzweig, einheit: 'Stk', lp: n.abzweigLP },
                 { name: 'Nippel', menge: f.nippel, einheit: 'Stk', lp: n.nippelLP }
@@ -13110,7 +13115,7 @@ function applyPermissions() {
 
         const BASIS_PARAMS = [
             ['rabatt', 'Rabatt (%)'], ['befestigung', 'Befestigung (%)'],
-            ['kolonne', 'Kolonnensatz (€/h)'], ['satz', 'Satzlänge (m)'], ['preisstand', 'Preisstand']
+            ['kolonne', 'Kolonnensatz (€/h)'], ['satz', 'Satzlänge (m)'], ['rohrLen', 'Rohr-Listenpreis gilt für (m)'], ['preisstand', 'Preisstand']
         ];
         const BASIS_NW_FIELDS = [
             ['dn', 'DN'], ['artikelNr', 'Artikelnr.'], ['rohrLP', 'Rohr LP'], ['bogenLP', 'Bogen LP'], ['abzweigLP', 'Abzweig LP'], ['nippelLP', 'Nippel LP'],
@@ -13152,7 +13157,7 @@ function applyPermissions() {
                 p: {
                     rabatt: basisText(basisClean(p.rabatt * 100)),
                     befestigung: basisText(basisClean(p.befestigungProzent * 100)), kolonne: basisText(p.kolonnensatzProStunde),
-                    satz: basisText(p.satzLaengeM), preisstand: basisData.preisstand
+                    satz: basisText(p.satzLaengeM), rohrLen: basisText(basisRohrLen(p)), preisstand: basisData.preisstand
                 },
                 nw: basisData.nennweiten.map(basisNwRow),
                 fp: (basisData.festpreise || []).map(basisFpRow)
@@ -13190,6 +13195,8 @@ function applyPermissions() {
             const lpChanged = basisDraft.nw.some(r => basisDraft.startLP.get(r.key) !== BASIS_LP_FIELDS.map(f => r[f]).join('|'))
                 || basisDraft.startLP.size !== basisDraft.nw.length;
             const hint = lpChanged && basisDraft.p.preisstand === basisDraft.startPreisstand;
+            const len = basisParse(basisDraft.p.rohrLen);
+            document.getElementById('basisRohrHead').textContent = len > 0 ? `Rohr LP je ${basisNum(len)} m` : 'Rohr LP';
             document.getElementById('bp_preisstand').style.background = hint ? '#fff3cd' : '';
             document.getElementById('basisStandHint').textContent = hint ? 'Listenpreise geändert, bitte Preisstand anpassen' : '';
         }
@@ -13250,7 +13257,7 @@ function applyPermissions() {
                             <button type="button" class="btn-success" onclick="addBasisRow('nw')">+ Nennweite</button>
                         </div></div>
                     <div class="positions-table-wrapper"><table>
-                        <thead><tr>${BASIS_NW_FIELDS.map(([, label]) => `<th style="padding:8px 4px;">${label}</th>`).join('')}<th></th></tr></thead>
+                        <thead><tr>${BASIS_NW_FIELDS.map(([f, label]) => `<th style="padding:8px 4px;"${f === 'rohrLP' ? ' id="basisRohrHead"' : ''}>${label}</th>`).join('')}<th></th></tr></thead>
                         <tbody>${basisDraft.nw.map(r => `<tr>
                             ${BASIS_NW_FIELDS.map(([f]) => `<td style="padding:6px 4px;vertical-align:top;">${input('nw', r, f, f === 'dn' || f === 'minProM' ? 46 : f === 'artikelNr' ? 90 : 60)}${f === 'lohnProM' ? `<div id="bl_${r.key}" style="font-size:10px;color:#888;"></div>` : ''}</td>`).join('')}
                             <td style="padding:6px 4px;vertical-align:top;">${del('nw', r)}</td>
@@ -13304,6 +13311,7 @@ function applyPermissions() {
             const befestigungProzent = percent('befestigung', 'Befestigung');
             const kolonnensatzProStunde = positive('kolonne', 'Kolonnensatz');
             const satzLaengeM = positive('satz', 'Satzlänge');
+            const rohrLPLaengeM = positive('rohrLen', 'Rohr-Listenpreis gilt für');
             if (!d.preisstand.trim()) errors.push('Preisstand fehlt');
 
             const seen = new Set();
@@ -13333,7 +13341,7 @@ function applyPermissions() {
             errors.push(...basisDuplicateArtikel(nennweiten));
             if (errors.length) return { errors };
             const data = JSON.parse(JSON.stringify(basisData));
-            data.parameter = { ...data.parameter, rabatt, befestigungProzent, kolonnensatzProStunde, satzLaengeM };
+            data.parameter = { ...data.parameter, rabatt, befestigungProzent, kolonnensatzProStunde, satzLaengeM, rohrLPLaengeM };
             data.preisstand = d.preisstand.trim();
             data.nennweiten = nennweiten.sort((a, b) => a.dn - b.dn);
             if (festpreise.length || data.festpreise) data.festpreise = festpreise.sort((a, b) => a.dn - b.dn);

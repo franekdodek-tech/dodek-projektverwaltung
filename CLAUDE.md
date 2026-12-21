@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.110 |
+| `Projektuebersicht_APP.html` | v1.6.111 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -167,6 +167,7 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 - Nennweiten sind Daten: Tabelle, Rechner und Herleitung entstehen aus `nennweiten`, sortiert nach DN; `festpreise` stehen in einer eigenen Tabelle (nur VK). Je Nennweite ein optionales Textfeld `artikelNr` (entspricht der Artikel-ID im Stamm; doppelte Nummern verhindern Speichern und Import). Excel-Verkaufspreise (`vkProM` je Nennweite) gibt es ab v1.6.110 nicht mehr.
 - **Faktoren (ab v1.6.110):** `basisFactors()` liest ausschließlich `quote_factors` aus `DodekEinstellungen` (`window.settingsCache`), **nicht** `getQuoteFactors()` (das liefert die Editor-Felder der zuletzt geöffneten Kalkulation). Fehlt der Eintrag, erscheint eine Meldung statt Preisen; kein Ersatzwert.
 - Rechnung je Satz (`basisRowCalc()`), für WV und Endkunde: Material-EK = Menge × Listenpreis × (1 − Rabatt), Material-VK je Zeile = EK × Faktor auf ganze Euro, Lohn = Satzlänge × `lohnProM` ohne Aufschlag, Befestigung = Anteil vom Material-VK (EK 0). VK je m auf ganze Euro. `kolonnensatzProStunde` und `minProM` sind nur Information. Marge = (VK − EK) / VK.
+- **Rohr-Listenpreis (ab v1.6.111):** optionaler Parameter `rohrLPLaengeM` („Rohr-Listenpreis gilt für … m“, größer 0; fehlt er, gilt 1 = Meterpreis, `basisRohrLen()`). Rohr-Zeile = (`satzLaengeM` ÷ `rohrLPLaengeM`) × `rohrLP`. Die Seed-Datei enthält Meterpreise ohne diesen Schlüssel.
 - **Bearbeiten (ab v1.6.109, admin/editor):** Preise und Parameter werden in der App gepflegt (`startBasisEdit()`, Entwurf als Text in `basisDraft`; Prozentwerte in der Eingabe 82 ↔ 0.82). Eingaben mit Komma; `1.250` ohne Komma wird als mehrdeutig abgelehnt. Gerechnet wird mit `lohnProM`; `minProM` × Kolonnensatz wird nur als „aus Min“ angezeigt und nicht übernommen (die Rundungsregel der Excel ist nicht einheitlich). Speichern aktualisiert den vorhandenen Eintrag mit `IF-MATCH` auf den beim Laden gelesenen ETag (`minimalmetadata`), bei 412 Meldung statt Überschreiben; unbekannte JSON-Schlüssel bleiben erhalten. Ein ungespeicherter Entwurf bleibt beim Ansichtswechsel erhalten, geht aber beim Neuladen der Seite verloren.
 - **Schema:** gelesen und importiert werden Version 1 und 2 (`parameter.aufschlagEK` und `nennweiten[].vkProM` werden ignoriert), gespeichert wird immer Version 2 ohne diese Schlüssel (`basisToV2()`).
 
