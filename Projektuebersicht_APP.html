@@ -2653,6 +2653,7 @@
                     </select>
                 </div>
                 <div id="basisStand" style="font-size:13px;color:#b45309;font-weight:600;"></div>
+                <div id="basisFaktoren" style="font-size:13px;margin-top:4px;"></div>
                 <div id="basisMeta" style="font-size:12px;color:#666;margin-top:4px;"></div>
                 <div id="basisActions" style="margin-top:10px;"></div>
             </div>
@@ -7501,7 +7502,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.109';
+        const APP_VERSION = 'v1.6.110';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -12803,16 +12804,17 @@ function applyPermissions() {
         const basisMarge = (vk, ek) => (ek === null || !(vk > 0)) ? null : (vk - ek) / vk * 100;
         const basisRound = v => Math.round(v + 1e-9); // kaufmännisch wie Excel, ohne Gleitkomma-Rest
 
-        // Liefert eine Liste von Fehlern; leer = Daten sind verwendbar
+        // Liefert eine Liste von Fehlern; leer = Daten sind verwendbar.
+        // Gelesen werden Version 1 und 2; parameter.aufschlagEK und nennweiten[].vkProM (Version 1) werden ignoriert.
         function basisValidate(d) {
             const err = [];
             const num = v => typeof v === 'number' && isFinite(v) && v >= 0;
             if (!d || typeof d !== 'object') return ['Kein JSON-Objekt'];
-            if (d.schemaVersion !== 1) err.push('schemaVersion muss 1 sein');
+            if (d.schemaVersion !== 1 && d.schemaVersion !== 2) err.push('schemaVersion muss 1 oder 2 sein');
             if (d.typ !== 'rohrleitung') err.push('typ muss "rohrleitung" sein');
             if (typeof d.preisstand !== 'string' || !d.preisstand.trim()) err.push('preisstand fehlt');
             const p = d.parameter || {};
-            ['rabatt', 'aufschlagEK', 'befestigungProzent', 'kolonnensatzProStunde', 'satzLaengeM'].forEach(k => {
+            ['rabatt', 'befestigungProzent', 'kolonnensatzProStunde', 'satzLaengeM'].forEach(k => {
                 if (!num(p[k])) err.push(`parameter.${k} ist keine Zahl`);
             });
             if (num(p.satzLaengeM) && p.satzLaengeM <= 0) err.push('parameter.satzLaengeM muss größer 0 sein');
@@ -12831,14 +12833,47 @@ function applyPermissions() {
             };
             (Array.isArray(d.nennweiten) ? d.nennweiten : []).forEach(n => {
                 checkRow(n, ['rohrLP', 'bogenLP', 'abzweigLP', 'nippelLP', 'lohnProM'], 'nennweiten');
-                ['vkProM', 'minProM'].forEach(f => { if (n && n[f] != null && !num(n[f])) err.push(`DN ${n.dn}: ${f} ist keine Zahl`); });
+                if (n && n.minProM != null && !num(n.minProM)) err.push(`DN ${n.dn}: minProM ist keine Zahl`);
+                if (n && n.artikelNr != null && typeof n.artikelNr !== 'string') err.push(`DN ${n.dn}: artikelNr ist kein Text`);
             });
             (Array.isArray(d.festpreise) ? d.festpreise : []).forEach(n => checkRow(n, ['vkProM'], 'festpreise'));
             return err;
         }
 
-        // Herleitung eines Satzes (satzLaengeM) und daraus die Werte je Meter
-        function basisRowCalc(n, p) {
+        // Doppelte Artikelnummern (leere zählen nicht); verhindert Speichern und Import, nicht das Lesen
+        function basisDuplicateArtikel(nennweiten) {
+            const seen = new Map(), err = [];
+            nennweiten.forEach(n => {
+                const nr = String(n.artikelNr || '').trim();
+                if (!nr) return;
+                const k = nr.toLowerCase();
+                if (seen.has(k)) err.push(`Artikelnummer ${nr} ist doppelt (DN ${seen.get(k)} und DN ${n.dn})`);
+                else seen.set(k, n.dn);
+            });
+            return err;
+        }
+
+        // Gespeichert wird immer Version 2 ohne die entfallenen Schlüssel; andere Schlüssel bleiben
+        function basisToV2(d) {
+            d.schemaVersion = 2;
+            delete d.parameter.aufschlagEK;
+            d.nennweiten.forEach(n => { delete n.vkProM; });
+            return d;
+        }
+
+        // Standardfaktoren ausschließlich aus DodekEinstellungen (quote_factors), nicht aus dem Kalkulations-Editor
+        function basisFactors() {
+            const f = window.settingsCache?.quote_factors?.value;
+            const wv = f && Number(f.reseller), end = f && Number(f.endcustomer);
+            return wv > 0 && end > 0 ? { wv, end } : null;
+        }
+        const basisFactorText = () => {
+            const f = basisFactors();
+            return f ? `Faktoren: WV ${basisNum(f.wv)} / Endkunde ${basisNum(f.end)} (Standard aus den Einstellungen)` : '';
+        };
+
+        // Herleitung eines Satzes (satzLaengeM) und daraus die Werte je Meter; Faktoren nur auf das Material
+        function basisRowCalc(n, p, fk) {
             const L = p.satzLaengeM;
             const f = p.formteileProSatz;
             const parts = [
@@ -12848,30 +12883,29 @@ function applyPermissions() {
                 { name: 'Nippel', menge: f.nippel, einheit: 'Stk', lp: n.nippelLP }
             ].map(t => {
                 const ek = t.menge * t.lp * (1 - p.rabatt);
-                return { ...t, ek, vk: basisRound(ek * (1 + p.aufschlagEK)) };
+                return { ...t, ek, wv: basisRound(ek * fk.wv), end: basisRound(ek * fk.end) };
             });
-            const matEK = parts.reduce((s, t) => s + t.ek, 0);
-            const matVK = parts.reduce((s, t) => s + t.vk, 0);
-            const lohn = L * n.lohnProM;                     // ohne Aufschlag: EK = VK
-            const befestigung = matVK * p.befestigungProzent; // ohne EK
+            const sum = k => parts.reduce((s, t) => s + t[k], 0);
+            const matEK = sum('ek'), matWV = sum('wv'), matEnd = sum('end');
+            const lohn = L * n.lohnProM;                       // ohne Aufschlag
+            const befWV = matWV * p.befestigungProzent;        // ohne EK
+            const befEnd = matEnd * p.befestigungProzent;
             const sumEK = matEK + lohn;
-            const sumVK = matVK + lohn + befestigung;
-            const vkExakt = sumVK / L;
-            const vkGerechnet = basisRound(vkExakt);
-            const ausTabelle = n.vkProM != null;             // Excel-Wert ist verbindlich
+            const sumWV = matWV + lohn + befWV;
+            const sumEnd = matEnd + lohn + befEnd;
             return {
-                dn: n.dn, fest: false, L, parts, lohn, befestigung, sumEK, sumVK, vkExakt, vkGerechnet, ausTabelle,
+                dn: n.dn, artikelNr: n.artikelNr || '', fest: false, L, parts, lohn, befWV, befEnd, sumEK, sumWV, sumEnd,
                 lohnProM: n.lohnProM, minProM: n.minProM,
-                vk: ausTabelle ? n.vkProM : vkGerechnet,
-                ek: sumEK / L
+                wv: basisRound(sumWV / L), end: basisRound(sumEnd / L), ek: sumEK / L
             };
         }
 
-        // Alle Nennweiten und Festpreise aus den Daten, nach DN sortiert
+        // Gerechnete Nennweiten und Festpreise, nach DN sortiert
         function basisRows() {
-            if (!basisData) return [];
-            return basisData.nennweiten.map(n => basisRowCalc(n, basisData.parameter))
-                .concat((basisData.festpreise || []).map(n => ({ dn: n.dn, fest: true, vk: n.vkProM, ek: null })))
+            const fk = basisFactors();
+            if (!basisData || !fk) return [];
+            return basisData.nennweiten.map(n => basisRowCalc(n, basisData.parameter, fk))
+                .concat((basisData.festpreise || []).map(n => ({ dn: n.dn, fest: true, vk: n.vkProM })))
                 .sort((a, b) => a.dn - b.dn);
         }
 
@@ -12890,6 +12924,7 @@ function applyPermissions() {
             basisData = null;
             basisItem = null;
             document.getElementById('basisStand').textContent = '';
+            document.getElementById('basisFaktoren').textContent = '';
             document.getElementById('basisMeta').textContent = '';
             document.getElementById('basisActions').innerHTML = '';
             document.getElementById('basisContent').innerHTML = '<div class="positions-section">Wird geladen …</div>';
@@ -12936,8 +12971,10 @@ function applyPermissions() {
             let d;
             try { d = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
             catch (e) { showMessage('Datei ist kein gültiges JSON: ' + e.message, 'error'); return; }
-            const err = basisValidate(d);
+            let err = basisValidate(d);
+            if (!err.length) err = basisDuplicateArtikel(d.nennweiten);
             if (err.length) { showMessage('Nichts gespeichert. ' + err.slice(0, 5).join(' · '), 'error'); return; }
+            basisToV2(d);
             if (window._basisImporting) return;
             window._basisImporting = true;
             try {
@@ -12959,37 +12996,39 @@ function applyPermissions() {
 
         // Aufgeklappte Herleitung einer Nennweite
         function basisDetailHtml(r) {
-            const line = (name, menge, lp, ek, vk) => `<tr><td>${name}</td><td class="number-cell">${menge}</td><td class="number-cell">${lp}</td><td class="number-cell">${ek}</td><td class="number-cell">${vk}</td></tr>`;
-            const diff = r.ausTabelle ? r.vk - r.vkGerechnet : 0;
-            return `<div style="max-width:720px;">
+            const fk = basisFactors();
+            const line = (...c) => `<tr><td>${c[0]}</td>${c.slice(1).map(v => `<td class="number-cell">${v}</td>`).join('')}</tr>`;
+            const b = v => `<strong>${v}</strong>`;
+            return `<div style="max-width:820px;">
                 <table style="font-size:12px;">
-                    <thead><tr><th>Bestandteil (Satz für ${basisNum(r.L)} m)</th><th class="number-cell">Menge</th><th class="number-cell">Listenpreis</th><th class="number-cell">EK</th><th class="number-cell">VK</th></tr></thead>
+                    <thead><tr><th>Bestandteil (Satz für ${basisNum(r.L)} m)</th><th class="number-cell">Menge</th><th class="number-cell">Listenpreis</th><th class="number-cell">EK</th><th class="number-cell">VK WV</th><th class="number-cell">VK Endkunde</th></tr></thead>
                     <tbody>
-                        ${r.parts.map(t => line(t.name, `${basisNum(t.menge)} ${t.einheit}`, formatCurrency(t.lp), formatCurrency(t.ek), formatCurrency(t.vk))).join('')}
-                        ${line(`Lohn (${formatCurrency(r.lohnProM)}/m${r.minProM != null ? `, ${basisNum(r.minProM)} min/m` : ''})`, `${basisNum(r.L)} m`, '', formatCurrency(r.lohn), formatCurrency(r.lohn))}
-                        ${line(`Befestigung (${basisNum(basisData.parameter.befestigungProzent * 100)} % vom Material-VK)`, '', '', formatCurrency(0), formatCurrency(r.befestigung))}
-                        ${line('<strong>Summe Satz</strong>', '', '', `<strong>${formatCurrency(r.sumEK)}</strong>`, `<strong>${formatCurrency(r.sumVK)}</strong>`)}
-                        ${line('<strong>je Meter</strong>', '', '', `<strong>${formatCurrency(r.ek)}</strong>`, `<strong>${formatCurrency(r.vkExakt)}</strong>`)}
+                        ${r.parts.map(t => line(t.name, `${basisNum(t.menge)} ${t.einheit}`, formatCurrency(t.lp), formatCurrency(t.ek), formatCurrency(t.wv), formatCurrency(t.end))).join('')}
+                        ${line(`Lohn (${formatCurrency(r.lohnProM)}/m${r.minProM != null ? `, ${basisNum(r.minProM)} min/m` : ''})`, `${basisNum(r.L)} m`, '', formatCurrency(r.lohn), formatCurrency(r.lohn), formatCurrency(r.lohn))}
+                        ${line(`Befestigung (${basisNum(basisData.parameter.befestigungProzent * 100)} % vom Material-VK)`, '', '', formatCurrency(0), formatCurrency(r.befWV), formatCurrency(r.befEnd))}
+                        ${line(b('Summe Satz'), '', '', b(formatCurrency(r.sumEK)), b(formatCurrency(r.sumWV)), b(formatCurrency(r.sumEnd)))}
+                        ${line(b('je Meter'), '', '', b(formatCurrency(r.ek)), b(formatCurrency(r.sumWV / r.L)), b(formatCurrency(r.sumEnd / r.L)))}
+                        ${line(b('Preis je Meter (ganze Euro)'), '', '', '', b(formatCurrency(r.wv)), b(formatCurrency(r.end)))}
                     </tbody>
                 </table>
-                <div style="font-size:12px;margin-top:6px;">Gerechnet (auf ganze Euro): <strong>${formatCurrency(r.vkGerechnet)}</strong> ·
-                    ${r.ausTabelle
-                        ? `Tabellenwert: <strong>${formatCurrency(r.vk)}</strong> · Abweichung: <strong style="color:${diff ? '#b45309' : '#28a745'};">${diff > 0 ? '+' : ''}${formatCurrency(diff)}</strong>`
-                        : 'Kein Tabellenwert hinterlegt, es gilt der gerechnete Preis.'}</div>
+                <div style="font-size:12px;margin-top:6px;">Material × Faktor (WV ${basisNum(fk.wv)}, Endkunde ${basisNum(fk.end)}), je Zeile auf ganze Euro. Lohn ohne Aufschlag.</div>
             </div>`;
         }
 
         function renderBasisTable() {
             const tbody = document.getElementById('basisTableBody');
             if (!tbody) return;
-            tbody.innerHTML = basisRows().map(r => {
-                const open = !r.fest && basisOpenRows.has(r.dn);
-                return `<tr ${r.fest ? '' : `style="cursor:pointer;" onclick="toggleBasisRow(${r.dn})"`}>
-                    <td><span style="display:inline-block;width:16px;color:#888;">${r.fest ? '' : (open ? '▼' : '▶')}</span><strong>DN ${r.dn}</strong></td>
-                    <td class="number-cell"><strong>${formatCurrency(r.vk)}</strong>${r.fest ? ' <span style="font-size:11px;color:#888;">Festpreis</span>' : (r.ausTabelle ? '' : ' <span style="font-size:11px;color:#b45309;">gerechnet</span>')}</td>
-                    <td class="number-cell">${basisEur(r.ek)}</td>
-                    <td class="number-cell">${basisPct(basisMarge(r.vk, r.ek))}</td>
-                </tr>${open ? `<tr><td colspan="4" style="background:#f8fafc;">${basisDetailHtml(r)}</td></tr>` : ''}`;
+            tbody.innerHTML = basisRows().filter(r => !r.fest).map(r => {
+                const open = basisOpenRows.has(r.dn);
+                return `<tr style="cursor:pointer;" onclick="toggleBasisRow(${r.dn})">
+                    <td style="white-space:nowrap;"><span style="display:inline-block;width:16px;color:#888;">${open ? '▼' : '▶'}</span><strong>DN ${r.dn}</strong></td>
+                    <td>${escapeHtml(r.artikelNr)}</td>
+                    <td class="number-cell">${formatCurrency(r.ek)}</td>
+                    <td class="number-cell"><strong>${formatCurrency(r.wv)}</strong></td>
+                    <td class="number-cell"><strong>${formatCurrency(r.end)}</strong></td>
+                    <td class="number-cell">${basisPct(basisMarge(r.wv, r.ek))}</td>
+                    <td class="number-cell">${basisPct(basisMarge(r.end, r.ek))}</td>
+                </tr>${open ? `<tr><td colspan="7" style="background:#f8fafc;">${basisDetailHtml(r)}</td></tr>` : ''}`;
             }).join('');
         }
 
@@ -13008,28 +13047,37 @@ function applyPermissions() {
             const r = basisRows().find(x => x.dn === dn);
             if (!r || !raw) { out.innerHTML = '<span style="color:#999;">Länge eingeben.</span>'; return; }
             if (!isFinite(len) || len <= 0) { out.innerHTML = '<span style="color:#dc3545;">Länge muss eine Zahl größer 0 sein.</span>'; return; }
-            const vk = r.vk * len;
-            const ek = r.ek === null ? null : r.ek * len;
             const tile = (label, value) => `<div style="min-width:140px;"><div style="font-size:12px;color:#666;">${label}</div><div style="font-size:20px;font-weight:700;">${value}</div></div>`;
-            out.innerHTML = tile('VK gesamt', formatCurrency(vk)) + tile('EK gesamt', basisEur(ek)) + tile('Marge (auf VK)', basisPct(basisMarge(vk, ek)));
+            if (r.fest) { out.innerHTML = tile('VK gesamt (Festpreis)', formatCurrency(r.vk * len)); return; }
+            const ek = r.ek * len, wv = r.wv * len, end = r.end * len;
+            out.innerHTML = tile('VK WV gesamt', formatCurrency(wv)) + tile('VK Endkunde gesamt', formatCurrency(end))
+                + tile('EK gesamt', formatCurrency(ek)) + tile('Marge WV', basisPct(basisMarge(wv, ek))) + tile('Marge Endkunde', basisPct(basisMarge(end, ek)));
         }
         window.updateBasisRechner = updateBasisRechner;
 
         function renderBasiskalkulation() {
             document.getElementById('basisStand').textContent = `Listenpreise Stand ${basisData.preisstand}, vor Verwendung prüfen`;
+            document.getElementById('basisFaktoren').textContent = basisFactorText();
             const modified = basisItem && basisItem.modified ? new Date(basisItem.modified) : null;
             document.getElementById('basisMeta').textContent = modified && !isNaN(modified)
                 ? `Zuletzt geändert: ${modified.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}${basisItem.editor ? ', ' + basisItem.editor : ''}`
                 : '';
             document.getElementById('basisActions').innerHTML = basisCanImport()
                 ? '<button type="button" class="btn-secondary" onclick="startBasisEdit()">✏️ Bearbeiten</button>' : '';
+            if (!basisFactors()) {
+                basisMessage('Keine Preise: Standardfaktoren fehlen',
+                    'Unter Einstellungen → Kalkulations-Faktoren müssen Wiederverkauf und Endkunde gespeichert sein (Admin). Danach die Seite neu laden.');
+                return;
+            }
+            const rows = basisRows();
+            const fest = rows.filter(r => r.fest);
             document.getElementById('basisContent').innerHTML = `
                 <div class="positions-section">
                     <div class="section-header"><h3>Rechner</h3></div>
                     <div style="display:flex;gap:15px;flex-wrap:wrap;align-items:flex-end;margin-bottom:15px;">
                         <div><label>Nennweite</label><br>
                             <select id="basisDn" onchange="updateBasisRechner()" style="padding:7px 10px;">
-                                ${basisRows().map(r => `<option value="${r.dn}">DN ${r.dn}</option>`).join('')}
+                                ${rows.map(r => `<option value="${r.dn}">DN ${r.dn}</option>`).join('')}
                             </select></div>
                         <div><label>Länge (m)</label><br>
                             <input type="text" id="basisLength" inputmode="decimal" oninput="updateBasisRechner()" placeholder="z. B. 25" style="padding:7px 10px;width:120px;text-align:right;"></div>
@@ -13040,11 +13088,18 @@ function applyPermissions() {
                     <div class="section-header"><h3>Preistabelle (je Meter montiert)</h3></div>
                     <div class="positions-table-wrapper">
                         <table>
-                            <thead><tr><th>Nennweite</th><th class="number-cell">VK je m</th><th class="number-cell">EK je m</th><th class="number-cell">Marge (auf VK)</th></tr></thead>
+                            <thead><tr><th>DN</th><th>Artikelnr.</th><th class="number-cell">EK je m</th><th class="number-cell">VK WV</th><th class="number-cell">VK Endkunde</th><th class="number-cell">Marge WV</th><th class="number-cell">Marge Endk.</th></tr></thead>
                             <tbody id="basisTableBody"></tbody>
                         </table>
                     </div>
-                </div>`;
+                </div>
+                ${fest.length ? `<div class="positions-section">
+                    <div class="section-header"><h3>Festpreise</h3></div>
+                    <table style="width:auto;">
+                        <thead><tr><th>DN</th><th class="number-cell">VK je m</th></tr></thead>
+                        <tbody>${fest.map(r => `<tr><td><strong>DN ${r.dn}</strong></td><td class="number-cell">${formatCurrency(r.vk)}</td></tr>`).join('')}</tbody>
+                    </table>
+                </div>` : ''}`;
             renderBasisTable();
             updateBasisRechner();
         }
@@ -13054,12 +13109,12 @@ function applyPermissions() {
         let basisRowKey = 0;
 
         const BASIS_PARAMS = [
-            ['rabatt', 'Rabatt (%)'], ['aufschlag', 'Aufschlag auf EK (%)'], ['befestigung', 'Befestigung (%)'],
+            ['rabatt', 'Rabatt (%)'], ['befestigung', 'Befestigung (%)'],
             ['kolonne', 'Kolonnensatz (€/h)'], ['satz', 'Satzlänge (m)'], ['preisstand', 'Preisstand']
         ];
         const BASIS_NW_FIELDS = [
-            ['dn', 'DN'], ['rohrLP', 'Rohr LP'], ['bogenLP', 'Bogen LP'], ['abzweigLP', 'Abzweig LP'], ['nippelLP', 'Nippel LP'],
-            ['lohnProM', 'Lohn €/m'], ['minProM', 'Min je m'], ['vkProM', 'VK je m']
+            ['dn', 'DN'], ['artikelNr', 'Artikelnr.'], ['rohrLP', 'Rohr LP'], ['bogenLP', 'Bogen LP'], ['abzweigLP', 'Abzweig LP'], ['nippelLP', 'Nippel LP'],
+            ['lohnProM', 'Lohn €/m'], ['minProM', 'Min je m']
         ];
         const BASIS_LP_FIELDS = ['rohrLP', 'bogenLP', 'abzweigLP', 'nippelLP'];
 
@@ -13075,7 +13130,7 @@ function applyPermissions() {
 
         function basisNwRow(n) {
             const row = { key: ++basisRowKey, orig: n || {} };
-            BASIS_NW_FIELDS.forEach(([f]) => { row[f] = basisText(n ? n[f] : null); });
+            BASIS_NW_FIELDS.forEach(([f]) => { row[f] = f === 'artikelNr' ? String((n && n[f]) || '') : basisText(n ? n[f] : null); });
             return row;
         }
         function basisFpRow(n) {
@@ -13095,7 +13150,7 @@ function applyPermissions() {
             const p = basisData.parameter;
             basisDraft = {
                 p: {
-                    rabatt: basisText(basisClean(p.rabatt * 100)), aufschlag: basisText(basisClean(p.aufschlagEK * 100)),
+                    rabatt: basisText(basisClean(p.rabatt * 100)),
                     befestigung: basisText(basisClean(p.befestigungProzent * 100)), kolonne: basisText(p.kolonnensatzProStunde),
                     satz: basisText(p.satzLaengeM), preisstand: basisData.preisstand
                 },
@@ -13122,41 +13177,15 @@ function applyPermissions() {
             else basisDraft = null;
         }
 
-        // Gerechneter Wert aus den aktuellen Eingaben; null, wenn Eingaben fehlen
-        function basisDraftCalc(row) {
-            const d = basisDraft.p;
-            const p = {
-                rabatt: basisParse(d.rabatt) / 100, aufschlagEK: basisParse(d.aufschlag) / 100,
-                befestigungProzent: basisParse(d.befestigung) / 100, satzLaengeM: basisParse(d.satz),
-                formteileProSatz: basisData.parameter.formteileProSatz
-            };
-            const n = {};
-            [...BASIS_LP_FIELDS, 'lohnProM'].forEach(f => { n[f] = basisParse(row[f]); });
-            if (!Object.values(n).every(isFinite) || !(p.satzLaengeM > 0)
-                || ![p.rabatt, p.aufschlagEK, p.befestigungProzent].every(isFinite) || p.rabatt > 1) return null;
-            return basisRowCalc(n, p).vkGerechnet;
-        }
-
-        // Nur die Vorschau-Zellen aktualisieren, damit der Eingabefokus erhalten bleibt
+        // Nur Hinweise aktualisieren, damit der Eingabefokus erhalten bleibt
         function updateBasisPreview() {
             if (!basisDraft) return;
             const kol = basisParse(basisDraft.p.kolonne);
             basisDraft.nw.forEach(r => {
-                const cell = document.getElementById(`bc_${r.key}`);
+                const cell = document.getElementById(`bl_${r.key}`);
                 if (!cell) return;
-                const calc = basisDraftCalc(r);
-                const vk = basisParse(r.vkProM);
-                let diff = '';
-                if (calc !== null && isFinite(vk)) {
-                    const x = basisClean(vk - calc);
-                    diff = `<span style="color:${x ? '#b45309' : '#28a745'};">Abw. ${x > 0 ? '+' : ''}${formatCurrency(x)}</span>`;
-                } else if (calc !== null && !r.vkProM.trim()) {
-                    diff = '<span style="color:#b45309;">gerechnet</span>';
-                }
-                cell.innerHTML = `${calc === null ? '—' : formatCurrency(calc)}<br><small>${diff}</small>`;
-                document.getElementById(`bt_${r.key}`).disabled = calc === null;
                 const min = basisParse(r.minProM);
-                document.getElementById(`bl_${r.key}`).textContent = isFinite(min) && isFinite(kol) ? `aus Min: ${basisNum(min / 60 * kol)}` : '';
+                cell.textContent = isFinite(min) && isFinite(kol) ? `aus Min: ${basisNum(min / 60 * kol)}` : '';
             });
             const lpChanged = basisDraft.nw.some(r => basisDraft.startLP.get(r.key) !== BASIS_LP_FIELDS.map(f => r[f]).join('|'))
                 || basisDraft.startLP.size !== basisDraft.nw.length;
@@ -13199,49 +13228,11 @@ function applyPermissions() {
         }
         window.removeBasisRow = removeBasisRow;
 
-        function takeBasisCalc(key) {
-            const row = basisDraft.nw.find(r => r.key === key);
-            const calc = row && basisDraftCalc(row);
-            if (calc == null) return;
-            row.vkProM = basisText(calc);
-            document.getElementById(`bf_${key}_vkProM`).value = row.vkProM;
-            updateBasisPreview();
-        }
-        window.takeBasisCalc = takeBasisCalc;
-
-        // Leere VK-Felder bleiben leer, sie folgen ohnehin der Rechnung
-        function recalcAllBasis() {
-            const changes = basisDraft.nw.map(r => ({ r, calc: basisDraftCalc(r) }))
-                .filter(x => x.calc !== null && x.r.vkProM.trim() && basisParse(x.r.vkProM) !== x.calc);
-            if (!changes.length) { showMessage('Alle eingetragenen VK je m entsprechen bereits der Rechnung', 'success'); return; }
-            const overlay = document.createElement('div');
-            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
-            overlay.innerHTML = `
-              <div style="background:#fff;border-radius:10px;padding:20px;width:460px;max-width:95vw;max-height:85vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
-                <h3 style="margin:0 0 10px;font-size:16px;color:#1a1a2e;">Alle VK je m neu rechnen?</h3>
-                <p style="font-size:13px;">${changes.length} eingetragene Werte werden überschrieben (gespeichert wird erst mit „Speichern“):</p>
-                <ul style="font-size:13px;margin:8px 0 0 18px;">${changes.map(x => `<li>DN ${escapeHtml(x.r.dn)}: ${escapeHtml(x.r.vkProM)} → ${basisText(x.calc)} €</li>`).join('')}</ul>
-                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-                  <button type="button" id="basisRecalcCancel" class="btn-secondary">Abbrechen</button>
-                  <button type="button" id="basisRecalcOk" class="btn-success">Überschreiben</button>
-                </div>
-              </div>`;
-            document.body.appendChild(overlay);
-            overlay.querySelector('#basisRecalcCancel').addEventListener('click', () => overlay.remove());
-            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-            overlay.querySelector('#basisRecalcOk').addEventListener('click', () => {
-                changes.forEach(x => { x.r.vkProM = basisText(x.calc); });
-                overlay.remove();
-                renderBasisEditor();
-            });
-        }
-        window.recalcAllBasis = recalcAllBasis;
-
         function renderBasisEditor() {
             document.getElementById('basisActions').innerHTML = '';
             document.getElementById('basisStand').textContent = `Listenpreise Stand ${basisData.preisstand}, vor Verwendung prüfen`;
             const attr = s => escapeHtml(String(s));
-            const input = (list, r, f, width) => `<input type="text" id="bf_${r.key}_${f}" value="${attr(r[f])}" style="width:${width}px;padding:5px;text-align:right;"
+            const input = (list, r, f, width) => `<input type="text" id="bf_${r.key}_${f}" value="${attr(r[f])}" style="width:${width}px;padding:5px;text-align:${f === 'artikelNr' ? 'left' : 'right'};"
                 oninput="basisInput('${list}', ${r.key}, '${f}', this.value)" ${f === 'dn' ? 'onchange="basisResort()"' : ''}>`;
             const del = (list, r) => `<button type="button" class="btn-danger btn-small" title="Zeile löschen" onclick="removeBasisRow('${list}', ${r.key})">×</button>`;
             document.getElementById('basisContent').innerHTML = `
@@ -13256,18 +13247,16 @@ function applyPermissions() {
                 <div class="positions-section">
                     <div class="section-header"><h3>Nennweiten</h3>
                         <div style="display:flex;gap:8px;">
-                            <button type="button" class="btn-secondary" onclick="recalcAllBasis()">Alle neu rechnen</button>
                             <button type="button" class="btn-success" onclick="addBasisRow('nw')">+ Nennweite</button>
                         </div></div>
                     <div class="positions-table-wrapper"><table>
-                        <thead><tr>${BASIS_NW_FIELDS.map(([, label]) => `<th style="padding:8px 4px;">${label}</th>`).join('')}<th style="padding:8px 4px;">gerechnet</th><th title="↙ = gerechneten Wert übernehmen">↙</th></tr></thead>
+                        <thead><tr>${BASIS_NW_FIELDS.map(([, label]) => `<th style="padding:8px 4px;">${label}</th>`).join('')}<th></th></tr></thead>
                         <tbody>${basisDraft.nw.map(r => `<tr>
-                            ${BASIS_NW_FIELDS.map(([f]) => `<td style="padding:6px 4px;vertical-align:top;">${input('nw', r, f, f === 'dn' || f === 'minProM' ? 46 : 60)}${f === 'lohnProM' ? `<div id="bl_${r.key}" style="font-size:10px;color:#888;"></div>` : ''}</td>`).join('')}
-                            <td id="bc_${r.key}" class="number-cell" style="white-space:nowrap;padding:6px 4px;vertical-align:top;"></td>
-                            <td style="white-space:nowrap;padding:6px 4px;vertical-align:top;"><button type="button" id="bt_${r.key}" class="btn-secondary btn-small" title="Gerechneten Wert übernehmen" onclick="takeBasisCalc(${r.key})">↙</button> ${del('nw', r)}</td>
+                            ${BASIS_NW_FIELDS.map(([f]) => `<td style="padding:6px 4px;vertical-align:top;">${input('nw', r, f, f === 'dn' || f === 'minProM' ? 46 : f === 'artikelNr' ? 90 : 60)}${f === 'lohnProM' ? `<div id="bl_${r.key}" style="font-size:10px;color:#888;"></div>` : ''}</td>`).join('')}
+                            <td style="padding:6px 4px;vertical-align:top;">${del('nw', r)}</td>
                         </tr>`).join('')}</tbody>
                     </table></div>
-                    <p style="font-size:12px;color:#666;margin-top:8px;">VK je m leer = es gilt der gerechnete Wert. Gerechnet wird mit „Lohn €/m“; „aus Min“ (Minuten × Kolonnensatz) ist nur zur Information.</p>
+                    <p style="font-size:12px;color:#666;margin-top:8px;">Gerechnet wird mit „Lohn €/m“; „aus Min“ (Minuten × Kolonnensatz) ist nur zur Information.</p>
                 </div>
                 <div class="positions-section">
                     <div class="section-header"><h3>Festpreise</h3><button type="button" class="btn-success" onclick="addBasisRow('fp')">+ Festpreis</button></div>
@@ -13312,7 +13301,6 @@ function applyPermissions() {
                 return v;
             };
             const rabatt = percent('rabatt', 'Rabatt');
-            const aufschlagEK = percent('aufschlag', 'Aufschlag auf EK');
             const befestigungProzent = percent('befestigung', 'Befestigung');
             const kolonnensatzProStunde = positive('kolonne', 'Kolonnensatz');
             const satzLaengeM = positive('satz', 'Satzlänge');
@@ -13331,7 +13319,8 @@ function applyPermissions() {
                 const name = r.dn.trim() ? `DN ${r.dn.trim()}` : `Nennweite Zeile ${i + 1}`;
                 const out = { ...r.orig, dn: readDn(r, name) };
                 BASIS_NW_FIELDS.slice(1).forEach(([f, label]) => {
-                    const v = read(r[f], `${name}: ${label}`, f === 'vkProM');
+                    if (f === 'artikelNr') { out[f] = r[f].trim(); return; }
+                    const v = read(r[f], `${name}: ${label}`);
                     if (v === null) delete out[f]; else out[f] = v;
                 });
                 return out;
@@ -13341,13 +13330,14 @@ function applyPermissions() {
                 return { ...r.orig, dn: readDn(r, name), vkProM: read(r.vkProM, `${name}: VK je m`) };
             });
             if (!nennweiten.length) errors.push('Mindestens eine Nennweite ist erforderlich');
+            errors.push(...basisDuplicateArtikel(nennweiten));
             if (errors.length) return { errors };
-
             const data = JSON.parse(JSON.stringify(basisData));
-            data.parameter = { ...data.parameter, rabatt, aufschlagEK, befestigungProzent, kolonnensatzProStunde, satzLaengeM };
+            data.parameter = { ...data.parameter, rabatt, befestigungProzent, kolonnensatzProStunde, satzLaengeM };
             data.preisstand = d.preisstand.trim();
             data.nennweiten = nennweiten.sort((a, b) => a.dn - b.dn);
             if (festpreise.length || data.festpreise) data.festpreise = festpreise.sort((a, b) => a.dn - b.dn);
+            basisToV2(data);
             return { errors: basisValidate(data), data };
         }
 
