@@ -1225,6 +1225,15 @@
         .message.active {
             display: block;
         }
+
+        .message.toast {
+            position: fixed;
+            top: 72px;
+            right: 20px;
+            margin: 0;
+            z-index: 10000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
         
         .project-actions {
             display: flex;
@@ -7502,7 +7511,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.115';
+        const APP_VERSION = 'v1.6.116';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -11587,9 +11596,23 @@ function applyPermissions() {
             const q = window.currentQuote;
             if (!q) return;
             q.positions.push({ id: `qtitle_${Date.now()}`, type: 'title', description: '', totalEK: 0 });
-            renderQuotePositions();
+            keepQuoteView(renderQuotePositions);
+            // Fokus nur, wenn die neue Titelzeile schon sichtbar ist (sonst würde die Ansicht springen)
             const inputs = document.querySelectorAll('#quotePositionsTable .quote-title-input');
-            if (inputs.length) inputs[inputs.length - 1].focus();
+            const input = inputs[inputs.length - 1];
+            if (!input) return;
+            const r = input.getBoundingClientRect();
+            if (r.top >= 0 && r.bottom <= window.innerHeight) input.focus({ preventScroll: true });
+        }
+
+        // Liste neu aufbauen, ohne dass sich die Ansicht bewegt
+        function keepQuoteView(render) {
+            const tbody = document.getElementById('quotePositionsTable');
+            const top = tbody.getBoundingClientRect().top;
+            render();
+            // Textfelder sofort anpassen (sonst erst im nächsten Frame, die Höhe ändert sich dann noch)
+            tbody.querySelectorAll('textarea.auto-grow').forEach(el => autoGrow(el));
+            window.scrollBy({ top: tbody.getBoundingClientRect().top - top, behavior: 'instant' });
         }
 
         function updateQuoteTitle(index, value) {
@@ -11841,7 +11864,7 @@ function applyPermissions() {
             document.getElementById('quoteArticleSelect').value = '';
             document.getElementById('quoteArticleSelect').dataset.selectedId = '';
             const chosenEl = document.getElementById('quoteArticleChosen'); if (chosenEl) chosenEl.textContent = '';
-            renderQuotePositions();
+            keepQuoteView(renderQuotePositions);
         }
 
         function deleteQuotePosition(index) {
@@ -11856,7 +11879,7 @@ function applyPermissions() {
             const tmp = positions[index];
             positions[index] = positions[newIndex];
             positions[newIndex] = tmp;
-            renderQuotePositions();
+            keepQuoteView(renderQuotePositions);
         }
         window.moveQuotePosition = moveQuotePosition;
 
@@ -11865,10 +11888,8 @@ function applyPermissions() {
             const positions = window.currentQuote.positions;
             if (!positions[index]) return;
             const [item] = positions.splice(index, 1);
-            const target = toEnd ? positions.length : 0;
-            positions.splice(target, 0, item);
-            renderQuotePositions();
-            showQuoteRow(target);
+            positions.splice(toEnd ? positions.length : 0, 0, item);
+            keepQuoteView(renderQuotePositions);
         }
         window.moveQuotePositionTo = moveQuotePositionTo;
 
@@ -11933,7 +11954,7 @@ function applyPermissions() {
                     secTitle = pos.description || '';
                     secEK = 0; secWV = 0; secEnd = 0;
                     return `
-                <tr class="quote-title-row" data-pos="${index}" tabindex="-1">
+                <tr class="quote-title-row">
                     <td colspan="11" class="editable-cell">
                         <div style="font-size:10px;color:#666;margin-bottom:2px;">Titel</div>
                         <input type="text" class="quote-title-input" value="${escHtml(pos.description || '')}"
@@ -12046,7 +12067,7 @@ function applyPermissions() {
                 }).join('')) : '';
 
                 return `
-                <tr class="quote-pos-header ${exclClass}" data-pos="${index}" tabindex="-1">
+                <tr class="quote-pos-header ${exclClass}">
                     <td style="text-align:center;vertical-align:middle;">
                         <input type="checkbox" ${included ? 'checked' : ''}
                                onchange="toggleQuotePositionIncluded(${index}, this.checked)"
@@ -12835,25 +12856,16 @@ function applyPermissions() {
             setTimeout(() => document.getElementById('bomImportSearch')?.focus(), 50);
         }
 
-        // Neue bzw. versetzte Zeile fokussieren und bei Bedarf in den sichtbaren Bereich scrollen
-        function showQuoteRow(index) {
-            const row = document.querySelector(`#quotePositionsTable tr[data-pos="${index}"]`);
-            if (!row) return;
-            row.focus({ preventScroll: true });
-            row.scrollIntoView({ block: 'nearest' });
-        }
-
         function copyQuotePosition(index, toEnd) {
             const positions = window.currentQuote.positions;
             const pos = positions[index];
             if (!pos) return;
             const copy = JSON.parse(JSON.stringify(pos));
             copy.id = `qpos_${Date.now()}`;
-            const target = toEnd ? positions.length : index + 1;
-            positions.splice(target, 0, copy);
-            renderQuotePositions();
+            positions.splice(toEnd ? positions.length : index + 1, 0, copy);
+            keepQuoteView(renderQuotePositions);
             window.showMessage(toEnd ? 'Position ans Ende kopiert' : 'Position kopiert', 'success');
-            showQuoteRow(target); // nach der Meldung, die sonst nach oben scrollen könnte
+            document.getElementById('message').classList.add('toast');
         }
         window.copyQuotePosition = copyQuotePosition;
 
