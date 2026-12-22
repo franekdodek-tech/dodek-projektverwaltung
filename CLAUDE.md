@@ -32,7 +32,7 @@ Lies diese Datei vollständig, bevor du irgendeine Änderung machst.
 
 | Datei | Version |
 |---|---|
-| `Projektuebersicht_APP.html` | v1.6.119 |
+| `Projektuebersicht_APP.html` | v1.6.120 |
 | `spedition.html` | v0.6.2 |
 | `bestellung.html` | v0.6.2 |
 | `mz_bestellblatt.html` | v0.2.0 |
@@ -151,7 +151,7 @@ Claude-Session: https://claude.ai/code/session_0112q721THq4Xa5MtZn82Y5R
 
 ### Kalkulation: Titel-Positionen und Variantenvergleich (ab v1.6.59)
 - **Titel-Positionen (Gewerke):** Eintrag in `positions` mit `type: 'title'` (`{ id, type, description, totalEK: 0 }`); alle anderen Positionen sind implizit `type: 'item'`. `totalEK: 0` sichert Summenschleifen ab. `isQuoteTitle(p)` prüft den Typ. Titel liegen in der Variante und werden beim Kopieren mitgenommen.
-- **Abschnitt** = Titel bis zum nächsten Titel bzw. Listenende. Positionen vor dem ersten Titel gehören zu keinem Abschnitt. `renderQuotePositions()` zeigt unter der letzten Position eines Abschnitts eine Zwischensumme (EK, WV, End; VK je Position gerundet wie in `renderQuoteSummary()`). Titel verschieben und löschen wie Positionen (`moveQuotePosition()`, `deleteQuotePosition()`); „+ Titel“ → `addQuoteTitle()`, Text ändern → `updateQuoteTitle()`.
+- **Abschnitt** = Titel bis zum nächsten Titel bzw. Listenende. Positionen vor dem ersten Titel gehören zu keinem Abschnitt. `renderQuotePositions()` zeigt unter der letzten Position eines Abschnitts eine Zwischensumme (EK, WV, End; VK je Position gerundet wie in `renderQuoteSummary()`; ab v1.6.120 zusätzlich Angebotspreis in Orange: Summe von `quoteOfferPrice()` über einbezogene Positionen mit Angebotspreis, bei fehlenden Angebotspreisen der Hinweis „x ohne Angebotspreis“; kein DB in den Zwischensummen). Titel verschieben und löschen wie Positionen (`moveQuotePosition()`, `deleteQuotePosition()`); „+ Titel“ → `addQuoteTitle()`, Text ändern → `updateQuoteTitle()`.
 - **Titel-sicher:** Summen (`renderQuoteSummary()`, Summen in `printQuote()`) und Umwandlung in ein Projekt (`convertQuoteToProject()`) ignorieren Titel; bei der Umwandlung werden Titel bisher nicht übernommen (offen). Neue Schleifen über `positions` müssen Titel überspringen.
 - **Grundsatzregel (Franek): Ausdruck einer Kalkulation zeigt ausschließlich den Angebotspreis (`vkHand`). WV und Endkunde bleiben für Artikelstamm und interne Ansicht.**
 - **Druck (ab v1.6.118):** Der Ausdruck ist intern und enthält immer EK, DB, Faktoren und Stücklisten. `printQuote()` druckt direkt (`writeQuotePrint()`); nur wenn einbezogene Positionen keinen Angebotspreis haben (`quoteOfferPrice()`: leer oder 0), erscheint vorher „x von y Positionen haben keinen Angebotspreis“ (Abbrechen / Trotzdem drucken). Diese Positionen stehen ohne Preis im Ausdruck; kein Rückgriff auf WV/Endkunde. DB gesamt nur aus Positionen mit Angebotspreis (mit Hinweis). Keine Rabattzeile. Titel als hervorgehobene Zeile (`.pos-title`), nach der letzten Position eines Abschnitts eine Zwischensumme-Zeile (`.pos-subtotal`); Positionen vor dem ersten Titel und Titel ohne Positionen erhalten keine.

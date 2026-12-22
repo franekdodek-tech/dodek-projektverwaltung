@@ -7511,7 +7511,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.119';
+        const APP_VERSION = 'v1.6.120';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -11956,12 +11956,12 @@ function applyPermissions() {
 
             const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             // Laufender Abschnitt (ab einer Titel-Position bis zum nächsten Titel); Positionen vor dem ersten Titel gehören zu keinem Abschnitt
-            let secTitle = null, secEK = 0, secWV = 0, secEnd = 0;
+            let secTitle = null, secEK = 0, secWV = 0, secEnd = 0, secOffer = 0, secOfferCount = 0, secMissing = 0;
 
             tbody.innerHTML = positions.map((pos, index) => {
                 if (isQuoteTitle(pos)) {
                     secTitle = pos.description || '';
-                    secEK = 0; secWV = 0; secEnd = 0;
+                    secEK = 0; secWV = 0; secEnd = 0; secOffer = 0; secOfferCount = 0; secMissing = 0;
                     return `
                 <tr class="quote-title-row">
                     <td colspan="11" class="editable-cell">
@@ -11995,7 +11995,11 @@ function applyPermissions() {
                 // Zwischensumme des Abschnitts nach der letzten Position vor dem nächsten Titel bzw. am Listenende
                 let subtotalHtml = '';
                 if (secTitle !== null) {
-                    if (isQuoteIncluded(pos)) { secEK += pos.totalEK; secWV += vkResellerR; secEnd += vkEndcustomerR; }
+                    if (isQuoteIncluded(pos)) {
+                        secEK += pos.totalEK; secWV += vkResellerR; secEnd += vkEndcustomerR;
+                        const offer = quoteOfferPrice(pos); // Angebotspreis wie in der Summenleiste (nur Positionen mit Angebotspreis)
+                        if (offer === null) secMissing++; else { secOffer += offer; secOfferCount++; }
+                    }
                     if (index === positions.length - 1 || isQuoteTitle(positions[index + 1])) {
                         subtotalHtml = `<tr class="quote-subtotal-row">
                     <td colspan="5" style="text-align:right;">Zwischensumme ${escHtml(secTitle)}</td>
@@ -12004,7 +12008,8 @@ function applyPermissions() {
                     <td class="number-cell" style="color:#366092;">${formatCurrency(secWV)}</td>
                     <td></td>
                     <td class="number-cell" style="color:#28a745;">${formatCurrency(secEnd)}</td>
-                    <td colspan="2"></td>
+                    <td class="number-cell" style="color:#fd7e14;">${secOfferCount ? formatCurrency(secOffer) : ''}${secMissing ? `<div style="font-size:10px;font-weight:400;color:#b45309;">${secMissing} ohne Angebotspreis</div>` : ''}</td>
+                    <td></td>
                 </tr>`;
                     }
                 }
