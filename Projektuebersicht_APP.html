@@ -7511,7 +7511,7 @@ function applyPermissions() {
         window.logoutMicrosoft = logoutMicrosoft;
 
         // ========== KONSTANTEN ==========
-        const APP_VERSION = 'v1.6.118';
+        const APP_VERSION = 'v1.6.119';
         const BACKUP_FILENAME = 'Dodek_Hub_Backup.json';
         const ARTICLE_BACKUP_FILENAME = 'Dodek_Hub_Backup.json'; // unified
 
@@ -11653,6 +11653,15 @@ function applyPermissions() {
             return ((p.totalEK || 0) - fix) * factor * discountFactor + fix * discountFactor;
         }
 
+        // Verkaufspreis je Stück (auf 0,25 gerundet) und Gesamtpreis der Position = Einzelpreis × Menge (auf Cent).
+        // Einzige Stelle der VK-Rundung: alle Summen addieren diese Positionsgesamtpreise.
+        function quoteUnitPrice(p, factor, discountFactor) {
+            return roundToQuarter(quoteVK(p, factor, discountFactor) / (p.quantity || 1));
+        }
+        function quotePosVK(p, factor, discountFactor) {
+            return Math.round(quoteUnitPrice(p, factor, discountFactor) * (p.quantity || 1) * 100) / 100;
+        }
+
         function quoteVariantTotals(v) {
             const rf = v.factorReseller || 1.30;
             const ef = v.factorEndcustomer || 1.60;
@@ -11664,8 +11673,8 @@ function applyPermissions() {
                 if (isQuoteTitle(p)) { cur = { title: (p.description || '').trim(), vkWV: 0, vkEnd: 0, count: 0 }; sections.push(cur); return; }
                 if (!isQuoteIncluded(p)) return; // nicht einbezogene Positionen zählen nicht mit
                 const pek = p.totalEK || 0;
-                const w = roundToQuarter(quoteVK(p, rf, df));
-                const e = roundToQuarter(quoteVK(p, ef, df));
+                const w = quotePosVK(p, rf, df);
+                const e = quotePosVK(p, ef, df);
                 ek += pek; vkWV += w; vkEnd += e;
                 if (cur) { cur.vkWV += w; cur.vkEnd += e; cur.count++; }
             });
@@ -11922,7 +11931,7 @@ function applyPermissions() {
         window.roundToQuarter = roundToQuarter;
 
         function applyRoundedPrice(posIndex, rawValue, source) {
-            const rounded = roundToQuarter(rawValue);
+            const rounded = Math.round(rawValue * 100) / 100; // WV ges. / End ges. = Einzelpreis × Menge, nicht nachrunden
             updateQuotePosition(posIndex, 'vkHand', rounded);
             // Quelle merken für Farbgebung des Angebotspreis-Felds
             if (window.currentQuote && window.currentQuote.positions[posIndex]) {
@@ -11972,15 +11981,13 @@ function applyPermissions() {
                 }
                 if (!pos.bom) pos.bom = [];
                 const hasBOM = pos.bom.length > 0;
-                const vkReseller    = quoteVK(pos, reseller, discountFactor);
-                const vkEndcustomer = quoteVK(pos, endcustomer, discountFactor);
                 const qty           = pos.quantity || 1;
                 const ekPerUnit     = pos.totalEK / qty;
-                const vkRPerUnit    = vkReseller / qty;
-                const vkEPerUnit    = vkEndcustomer / qty;
+                const vkRPerUnit    = quoteUnitPrice(pos, reseller, discountFactor);
+                const vkEPerUnit    = quoteUnitPrice(pos, endcustomer, discountFactor);
                 const vkHand = pos.vkHand !== undefined ? pos.vkHand : '';
-                const vkResellerR    = roundToQuarter(vkReseller);
-                const vkEndcustomerR = roundToQuarter(vkEndcustomer);
+                const vkResellerR    = quotePosVK(pos, reseller, discountFactor);
+                const vkEndcustomerR = quotePosVK(pos, endcustomer, discountFactor);
                 const vkHandSource   = pos._vkHandSource || 'manual';
                 const included       = isQuoteIncluded(pos);
                 const exclClass      = included ? '' : 'quote-pos-excluded';
@@ -12175,8 +12182,8 @@ function applyPermissions() {
 
             const totalEK          = positions.reduce((s, p) => s + p.totalEK, 0);
             // Gerundete Summen: pro Position runden, dann addieren (konsistent mit Tabellenzeilen)
-            const totalVKReseller   = positions.reduce((s, p) => s + roundToQuarter(quoteVK(p, reseller, discountFactor)), 0);
-            const totalVKEndcust    = positions.reduce((s, p) => s + roundToQuarter(quoteVK(p, endcustomer, discountFactor)), 0);
+            const totalVKReseller   = positions.reduce((s, p) => s + quotePosVK(p, reseller, discountFactor), 0);
+            const totalVKEndcust    = positions.reduce((s, p) => s + quotePosVK(p, endcustomer, discountFactor), 0);
             const dbReseller        = totalVKReseller - totalEK;
             const dbEndcust         = totalVKEndcust - totalEK;
             const dbPctReseller     = totalEK > 0 ? (dbReseller / totalVKReseller * 100) : 0;
@@ -12194,7 +12201,7 @@ function applyPermissions() {
                     <div style="font-size:20px;font-weight:700;color:${color};">${formatCurrency(net)}</div>
                     <div style="font-size:12px;color:#666;">DB: ${formatCurrency(dbNet)} (${dbPctNet.toFixed(1)}%)</div>`;
                 }
-                const list = positions.reduce((s, p) => s + roundToQuarter(quoteVK(p, factor, 1)), 0);
+                const list = positions.reduce((s, p) => s + quotePosVK(p, factor, 1), 0);
                 const dbList = list - totalEK;
                 const dbPctList = list > 0 ? (dbList / list * 100) : 0;
                 return `<div style="font-size:12px;color:#666;margin-bottom:4px;">${label}</div>
@@ -12250,8 +12257,8 @@ function applyPermissions() {
                 const discount = av.discount || 0;
                 const discountFactor = 1 - (discount / 100);
                 const totalEK = (av.positions || []).reduce((s, p) => s + (p.totalEK || 0), 0);
-                const vkR = (av.positions || []).reduce((s, p) => s + quoteVK(p, r, 1), 0) * discountFactor;
-                const vkE = (av.positions || []).reduce((s, p) => s + quoteVK(p, e, 1), 0) * discountFactor;
+                const vkR = (av.positions || []).reduce((s, p) => s + quotePosVK(p, r, discountFactor), 0);
+                const vkE = (av.positions || []).reduce((s, p) => s + quotePosVK(p, e, discountFactor), 0);
                 return `
                 <tr style="cursor:pointer;" onclick="openExistingQuote('${q.id}')">
                     <td><strong>${q.title || '—'}</strong></td>
@@ -12341,7 +12348,7 @@ function applyPermissions() {
             const hand = parseFloat(pos.vkHand) || 0;
             if (mode === 'hand' && hand > 0) return { price: hand }; // fester Preis, kein Projektrabatt
             const factor = mode === 'wv' ? f.reseller : f.endcustomer;
-            return { price: roundToQuarter(quoteVK(pos, factor, withDiscount ? 1 - (f.discount / 100) : 1)) };
+            return { price: quotePosVK(pos, factor, withDiscount ? 1 - (f.discount / 100) : 1) };
         }
         function quoteConvertItems(q, opts) {
             const f = getQuoteFactors();
@@ -13658,8 +13665,8 @@ function applyPermissions() {
             const ek = pos.unitPrice || 0;
             const factors = getQuoteFactors();
             // Listenpreise ohne Projektrabatt, gerundet auf 0,25 (roundToQuarter)
-            const priceWV  = roundToQuarter(quoteVK({ ...pos, quantity: 1, totalEK: ek }, factors.reseller, 1));
-            const priceEnd = roundToQuarter(quoteVK({ ...pos, quantity: 1, totalEK: ek }, factors.endcustomer, 1));
+            const priceWV  = quoteUnitPrice({ ...pos, quantity: 1, totalEK: ek }, factors.reseller, 1);
+            const priceEnd = quoteUnitPrice({ ...pos, quantity: 1, totalEK: ek }, factors.endcustomer, 1);
             const article = {
                 id:            artId,
                 articleId:     artId,
